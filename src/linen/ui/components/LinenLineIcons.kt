@@ -885,6 +885,170 @@ object LinenLineIcons {
         MergeType
         ArrowUpward
         ArrowDownward
+        Search
+        Lock
+        EyeOff
+        AlertCircle
+        CheckCircle
+        ChevronUp
+        Share
+        Filter
+        Star
+        Heart
+    }
+
+    /** 放大镜搜索图标 */
+    val Search: ImageVector by lazy {
+        lineIcon("LinenLineSearch") {
+            strokePath {
+                moveTo(11f, 4.5f)
+                arcTo(6.5f, 6.5f, 0f, true, true, 10.99f, 4.5f)
+                close()
+                moveTo(15.8f, 15.8f)
+                lineTo(20f, 20f)
+            }
+        }
+    }
+
+    /** 密码锁图标 */
+    val Lock: ImageVector by lazy {
+        lineIcon("LinenLineLock") {
+            strokePath {
+                roundedRect(left = 5f, top = 10.5f, right = 19f, bottom = 20f, r = 2.4f)
+                moveTo(8f, 10.5f)
+                verticalLineTo(7.8f)
+                curveTo(8f, 5.2f, 9.8f, 3.6f, 12f, 3.6f)
+                curveTo(14.2f, 3.6f, 16f, 5.2f, 16f, 7.8f)
+                verticalLineTo(10.5f)
+            }
+            dotPath(12f, 15.2f, 1.05f)
+        }
+    }
+
+    /** 隐藏眼睛（密码掩码） */
+    val EyeOff: ImageVector by lazy {
+        lineIcon("LinenLineEyeOff") {
+            strokePath {
+                moveTo(4f, 4f)
+                lineTo(20f, 20f)
+                moveTo(9.9f, 6.3f)
+                curveTo(10.6f, 6.1f, 11.3f, 6f, 12f, 6f)
+                curveTo(16.6f, 6f, 20.1f, 9.5f, 21f, 12f)
+                curveTo(20.6f, 13.1f, 19.7f, 14.4f, 18.5f, 15.6f)
+                moveTo(15.2f, 17.3f)
+                curveTo(14.2f, 17.8f, 13.1f, 18f, 12f, 18f)
+                curveTo(7.4f, 18f, 3.9f, 14.5f, 3f, 12f)
+                curveTo(3.5f, 10.6f, 4.7f, 8.9f, 6.4f, 7.6f)
+            }
+        }
+    }
+
+    /** 警示圆圈图标（错误态 / 校验提示） */
+    val AlertCircle: ImageVector by lazy {
+        lineIcon("LinenLineAlertCircle") {
+            strokePath {
+                moveTo(12f, 3.5f)
+                arcTo(8.5f, 8.5f, 0f, true, true, 11.99f, 3.5f)
+                close()
+                moveTo(12f, 8f)
+                verticalLineTo(12.6f)
+            }
+            dotPath(12f, 16.2f, 1.0f)
+        }
+    }
+
+    /** 成功圆圈对勾图标 */
+    val CheckCircle: ImageVector by lazy {
+        lineIcon("LinenLineCheckCircle") {
+            strokePath {
+                moveTo(12f, 3.5f)
+                arcTo(8.5f, 8.5f, 0f, true, true, 11.99f, 3.5f)
+                close()
+                moveTo(8.3f, 12.2f)
+                lineTo(10.8f, 14.7f)
+                lineTo(15.8f, 9.6f)
+            }
+        }
+    }
+
+    /** 向上折角 */
+    val ChevronUp: ImageVector by lazy {
+        lineIcon("LinenLineChevronUp") {
+            strokePath {
+                moveTo(6.5f, 14.75f)
+                lineTo(12f, 9.25f)
+                lineTo(17.5f, 14.75f)
+            }
+        }
+    }
+
+    /** 分享图标 */
+    val Share: ImageVector by lazy {
+        lineIcon("LinenLineShare") {
+            strokePath {
+                moveTo(12f, 15.2f)
+                verticalLineTo(4.2f)
+                moveTo(7.8f, 8.4f)
+                lineTo(12f, 4.2f)
+                lineTo(16.2f, 8.4f)
+                moveTo(5f, 14f)
+                verticalLineTo(18f)
+                curveTo(5f, 19.1f, 5.9f, 20f, 7f, 20f)
+                horizontalLineTo(17f)
+                curveTo(18.1f, 20f, 19f, 19.1f, 19f, 18f)
+                verticalLineTo(14f)
+            }
+        }
+    }
+
+    /** 漏斗筛选图标 */
+    val Filter: ImageVector by lazy {
+        lineIcon("LinenLineFilter") {
+            strokePath {
+                moveTo(4f, 6f)
+                horizontalLineTo(20f)
+                lineTo(14f, 12.8f)
+                verticalLineTo(18.5f)
+                lineTo(10f, 20f)
+                verticalLineTo(12.8f)
+                close()
+            }
+        }
+    }
+
+    /** 星标图标 */
+    val Star: ImageVector by lazy {
+        lineIcon("LinenLineStar") {
+            strokePath {
+                moveTo(12f, 3.8f)
+                lineTo(14.55f, 8.95f)
+                lineTo(20.2f, 9.75f)
+                lineTo(16.1f, 13.75f)
+                lineTo(17.1f, 19.4f)
+                lineTo(12f, 16.7f)
+                lineTo(6.9f, 19.4f)
+                lineTo(7.9f, 13.75f)
+                lineTo(3.8f, 9.75f)
+                lineTo(9.45f, 8.95f)
+                close()
+            }
+        }
+    }
+
+    /** 心形图标 */
+    val Heart: ImageVector by lazy {
+        lineIcon("LinenLineHeart") {
+            strokePath {
+                moveTo(12f, 19.4f)
+                curveTo(12f, 19.4f, 4.2f, 14.5f, 4.2f, 9.1f)
+                curveTo(4.2f, 6.4f, 6.3f, 4.4f, 8.8f, 4.4f)
+                curveTo(10.3f, 4.4f, 11.4f, 5.2f, 12f, 6.3f)
+                curveTo(12.6f, 5.2f, 13.7f, 4.4f, 15.2f, 4.4f)
+                curveTo(17.7f, 4.4f, 19.8f, 6.4f, 19.8f, 9.1f)
+                curveTo(19.8f, 14.5f, 12f, 19.4f, 12f, 19.4f)
+                close()
+            }
+        }
     }
 
     /** 线性雪花图标（圣诞飘雪开关） */
