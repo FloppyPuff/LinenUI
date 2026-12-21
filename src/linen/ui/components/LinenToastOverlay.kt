@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,7 +92,7 @@ fun LinenToastOverlay(
     val visibility = remember { Animatable(0f) }
     val badgePop = remember { Animatable(1f) }
 
-    LaunchedEffect(toast?.id) {
+    LaunchedEffect(toast?.id, toast?.message, toast?.durationMs) {
         val incoming = toast
         if (incoming == null) {
             if (renderedToast != null) {
@@ -177,7 +180,8 @@ fun LinenToastOverlay(
         LocalGlassBlurEnabled.current &&
         !motionOff &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val toastGlassTint = if (colors.isDark) Color(0xFFF6F7FB) else Color(0xFF14161D)
+    val toastGlassTint = colors.invertedBg
+    val liveRegionMode = if (isError) LiveRegionMode.Assertive else LiveRegionMode.Polite
 
     Box(
         modifier = modifier
@@ -189,6 +193,7 @@ fun LinenToastOverlay(
     ) {
         Row(
             modifier = Modifier
+                .semantics { liveRegion = liveRegionMode }
                 .widthIn(max = 344.dp)
                 .defaultMinSize(minHeight = 44.dp)
                 .graphicsLayer {

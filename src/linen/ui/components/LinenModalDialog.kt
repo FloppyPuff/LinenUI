@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -236,12 +238,15 @@ fun LinenModalDialog(
                         Modifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            onClickLabel = "关闭弹窗",
                             onClick = { if (dismissOnBackAndOutside) onDismissRequest() },
                         )
                     } else {
                         Modifier
                     },
                 )
+                .systemBarsPadding()
+                .imePadding()
                 .padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -258,12 +263,6 @@ fun LinenModalDialog(
                             alpha = cardAlphaState.value
                         }
                         .onSizeChanged { cardSnapshotSize = it }
-                        .drawWithContent {
-                            cardSnapshotLayer.record {
-                                this@drawWithContent.drawContent()
-                            }
-                            drawLayer(cardSnapshotLayer)
-                        }
                         .then(
                             if (useGlassDialog) {
                                 Modifier.linenGlassSurface(
@@ -279,6 +278,12 @@ fun LinenModalDialog(
                                     .background(dialogContainerColor)
                             },
                         )
+                        .drawWithContent {
+                            cardSnapshotLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(cardSnapshotLayer)
+                        }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -301,7 +306,12 @@ fun LinenModalDialog(
                             .fillMaxWidth()
                             .graphicsLayer { alpha = bodyAlphaState.value },
                     ) {
-                        content()
+                        CompositionLocalProvider(
+                            LocalOnCardSurface provides true,
+                            LocalGlassBackdrop provides null,
+                        ) {
+                            content()
+                        }
                     }
                     Spacer(Modifier.height(20.dp))
                     Row(

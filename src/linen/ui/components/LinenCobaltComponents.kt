@@ -57,18 +57,21 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -106,6 +109,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -397,19 +403,23 @@ fun LinenCollapsingTopBar(
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .height(TOP_BAR_BACKDROP_HEIGHT)
+                        .semantics { contentDescription = "回到顶部" }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            role = Role.Button,
                             onClick = onBarClick,
                         ),
                 )
             }
         }
 
+        val expandedContentMinHeight = if (subtitle != null) 78.dp else 60.dp
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .defaultMinSize(minHeight = expandedContentMinHeight),
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(
@@ -471,7 +481,9 @@ fun LinenCollapsingTopBar(
                         color = colors.ink,
                         style = LinenCobaltTypography.largeTitle,
                         maxLines = 1,
-                        modifier = Modifier.graphicsLayer {
+                        modifier = Modifier
+                            .semantics { heading() }
+                            .graphicsLayer {
                             val p = (scrollState.value / collapsePx).coerceIn(0f, 1f)
                             val titleScale = lerp(1f, 20f / 29f, p)
                             transformOrigin = TransformOrigin(0f, 0f)
@@ -610,6 +622,7 @@ fun LinenSecondaryTopBar(
                         style = LinenCobaltTypography.sectionHead,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
                     )
                     if (subtitle != null) {
                         Text(
@@ -651,18 +664,21 @@ fun LinenGlassScaffold(
     val colors = LocalLinenColors.current
     val density = LocalDensity.current
     val statusTopPx = WindowInsets.statusBars.getTop(density)
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
     val initialTopPx = remember(density, statusTopPx) {
         statusTopPx + with(density) { 64.dp.roundToPx() }
     }
-    val initialBottomPx = remember(density, bottomBar != null) {
-        if (bottomBar != null) with(density) { 78.dp.roundToPx() } else 0
+    val initialBottomPx = remember(density, navBottomPx, bottomBar != null) {
+        if (bottomBar != null) navBottomPx + with(density) { 78.dp.roundToPx() } else 0
     }
     var topBarHeightPx by remember { mutableIntStateOf(initialTopPx) }
     var bottomBarHeightPx by remember { mutableIntStateOf(initialBottomPx) }
     val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
     val bottomBarHeightDp = with(density) { bottomBarHeightPx.toDp() }
     val backdrop = rememberLinenGlassBackdropState()
-    backdrop.invalidationProvider = scrollInvalidationProvider
+    SideEffect {
+        backdrop.invalidationProvider = scrollInvalidationProvider
+    }
 
     Box(
         modifier = modifier
@@ -679,7 +695,9 @@ fun LinenGlassScaffold(
                     .fillMaxSize()
                     .linenGlassSource(backdrop),
             ) {
-                content(topBarHeightDp, bottomBarHeightDp)
+                CompositionLocalProvider(LocalGlassBackdrop provides null) {
+                    content(topBarHeightDp, bottomBarHeightDp)
+                }
             }
 
             Box(
@@ -790,8 +808,11 @@ fun LinenGroupedCard(
                 elevation = 14.dp,
                 clipContent = clipContent,
             ),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalOnCardSurface provides true) {
+            content()
+        }
+    }
 }
 
 /**
@@ -1324,7 +1345,10 @@ fun LinenListRow(
         )
         if (trailingText != null) {
             Spacer(Modifier.width(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(0.65f, fill = false),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (trailingDotColor != null) {
                     Box(
                         modifier = Modifier
@@ -1345,6 +1369,7 @@ fun LinenListRow(
                         )
                     },
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1390,7 +1415,7 @@ fun LinenStaggeredItem(
                 preset = effectiveSpeed,
                 spatial = LinenMotion.Spatial.Micro,
                 ratio = 0.45f,
-                delayMillis = 90 + index * LinenMotion.STAGGER_STEP_MS,
+                delayMillis = 90 + index.coerceIn(0, 10) * LinenMotion.STAGGER_STEP_MS,
             )
         } else {
             LinenMotion.Effects.exitSpec(
@@ -1428,6 +1453,7 @@ fun LinenSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     minHeight: Dp = LinenCobaltSpacing.rowHeight,
     hapticOnToggle: Boolean = true,
 ) {
@@ -1442,16 +1468,19 @@ fun LinenSwitchRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = minHeight)
             .linenPressHighlight(interactionSource)
-            .clickable(
+            .toggleable(
+                value = checked,
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Switch,
-            ) {
-                if (hapticOnToggle) {
-                    haptics.click()
-                }
-                onCheckedChange(!checked)
-            }
+                onValueChange = { next ->
+                    if (hapticOnToggle) {
+                        haptics.click()
+                    }
+                    onCheckedChange(next)
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2023,7 +2052,7 @@ fun LinenTopBarIconButton(
         onClick = onClick,
         modifier = modifier.size(buttonSize),
         surfaceModifier = surfaceModifier,
-        hapticOnPress = true,
+        hapticOnPress = false,
         hapticOnClick = true,
     ) {
         Icon(

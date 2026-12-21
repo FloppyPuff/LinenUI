@@ -70,18 +70,18 @@ enum class LinenPrimaryButtonStyle {
 }
 
 enum class LinenPrimaryButtonTone {
-    /** 品牌点缀：`cobaltFill` 底 + `onCobalt` 字（默认） */
-    ACCENT,
-    /** 反色墨底：`invertedBg` 底 + `invertedInk` 字（详情页底部常驻 CTA） */
+    /** 高对比度锚点：浅色曜石黑 / 深色珍珠白顶光胶囊 + `invertedInk` 字（默认，符合 Soft Airy Bento 设计语言） */
     INK,
+    /** 品牌点缀：`cobaltFill` 实色底 + `onCobalt` 字（用于明确需要强调色的 CTA） */
+    ACCENT,
 }
 
 /**
  * 一级主按钮（Primary CTA — 纯平零阴影）：
  * - 全站统一为全圆角胶囊：通栏 48dp、独立紧凑 42dp，杜绝矩形黑块与胶囊语言割裂；
- * - 默认纯 `accent` (`cobaltFill`) 底 + 柔白字 (`onCobalt`)；传 [pebbleTone] 时改为顶光实体卵石材质
- *   （如今日页空态 `+ 添加课程` 的高反差浅色渐变）；
- * - 按压时切入轻量 `0.985f` 弹簧微缩与极克制压暗反馈，配合触感反馈。
+ * - 默认 [LinenPrimaryButtonTone.INK]（浅色曜石黑 / 深色珍珠白锚点）；传 [LinenPrimaryButtonTone.ACCENT] 时走品牌强调色 `cobaltFill` + `onCobalt`；
+ * - 传 [pebbleTone] 时改为对应顶光实体卵石材质；
+ * - 按压时切入轻量 `0.985f` 弹簧微缩与极克制压暗反馈，配合单次清晰触感反馈。
  */
 @Composable
 fun LinenPrimaryButton(
@@ -90,7 +90,7 @@ fun LinenPrimaryButton(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
     style: LinenPrimaryButtonStyle = LinenPrimaryButtonStyle.WIDE,
-    tone: LinenPrimaryButtonTone = LinenPrimaryButtonTone.ACCENT,
+    tone: LinenPrimaryButtonTone = LinenPrimaryButtonTone.INK,
     enabled: Boolean = true,
     hapticOnClick: Boolean = true,
     pebbleTone: LinenPebbleTone? = null,
@@ -107,10 +107,10 @@ fun LinenPrimaryButton(
     val iconSize = if (isCompact) 16.dp else 17.dp
     val iconGap = 6.dp
 
-    val useLightObsidian = enabled && !colors.isDark &&
-        (pebbleTone == null || pebbleTone == LinenPebbleTone.HIGH_CONTRAST)
-    val useDarkPearl = enabled && colors.isDark &&
-        (pebbleTone == null || pebbleTone == LinenPebbleTone.HIGH_CONTRAST)
+    val useAnchorSurface = enabled &&
+        (pebbleTone == LinenPebbleTone.HIGH_CONTRAST || (pebbleTone == null && tone == LinenPrimaryButtonTone.INK))
+    val useLightObsidian = useAnchorSurface && !colors.isDark
+    val useDarkPearl = useAnchorSurface && colors.isDark
     val bgColor = when {
         !enabled -> colors.well
         tone == LinenPrimaryButtonTone.INK -> colors.invertedBg
@@ -190,7 +190,7 @@ fun LinenPrimaryButton(
         surfaceModifier = surfaceModifier,
         contentPadding = contentPadding,
         enabled = enabled,
-        hapticOnPress = hapticOnClick,
+        hapticOnPress = false,
         hapticOnClick = hapticOnClick,
     ) {
         Row(
@@ -292,7 +292,7 @@ fun LinenSecondaryButton(
         surfaceModifier = surfaceModifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
         enabled = enabled,
-        hapticOnPress = hapticOnClick,
+        hapticOnPress = false,
         hapticOnClick = hapticOnClick,
     ) {
         Row(
@@ -393,7 +393,7 @@ fun LinenTopBarTonalButton(
         modifier = modifier.height(42.dp),
         surfaceModifier = surfaceModifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-        hapticOnPress = hapticOnClick,
+        hapticOnPress = false,
         hapticOnClick = hapticOnClick,
     ) {
         Row(
@@ -498,7 +498,7 @@ fun LinenTopBarPrimaryButton(
         surfaceModifier = surfaceModifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
         enabled = enabled,
-        hapticOnPress = hapticOnClick,
+        hapticOnPress = false,
         hapticOnClick = hapticOnClick,
     ) {
         Text(
@@ -596,7 +596,7 @@ fun LinenCardActionButton(
         modifier = modifier.height(38.dp),
         surfaceModifier = surfaceModifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-        hapticOnPress = hapticOnClick,
+        hapticOnPress = false,
         hapticOnClick = hapticOnClick,
     ) {
         Row(

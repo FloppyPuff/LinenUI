@@ -3,6 +3,7 @@ package linen.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -87,7 +88,9 @@ fun rememberChristmasSnowController(
     val lifecycleOwner = LocalLifecycleOwner.current
     val controller = remember { ChristmasSnowController() }
     val active = enabled && !reducedMotion
-    controller.isActive = if (active) 1f else 0f
+    SideEffect {
+        controller.isActive = if (active) 1f else 0f
+    }
 
     val speedFactor = when (speedPreset) {
         MotionSpeedPreset.SNAPPY -> 1.15f

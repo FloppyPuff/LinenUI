@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -290,12 +291,6 @@ fun LinenModalBottomSheet(
                         sheetHeightPx = it.height
                         sheetSnapshotSize = it
                     }
-                    .drawWithContent {
-                        sheetSnapshotLayer.record {
-                            this@drawWithContent.drawContent()
-                        }
-                        drawLayer(sheetSnapshotLayer)
-                    }
                     .then(
                         if (useGlassSheet) {
                             Modifier.linenGlassSurface(
@@ -311,6 +306,12 @@ fun LinenModalBottomSheet(
                                 .background(resolvedSheetBg, LinenSheetShape)
                         },
                     )
+                    .drawWithContent {
+                        sheetSnapshotLayer.record {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawLayer(sheetSnapshotLayer)
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -367,7 +368,12 @@ fun LinenModalBottomSheet(
                         .padding(horizontal = LinenCobaltSpacing.margin)
                         .padding(bottom = 20.dp),
                 ) {
-                    shownContent.invoke(this)
+                    CompositionLocalProvider(
+                        LocalOnCardSurface provides true,
+                        LocalGlassBackdrop provides null,
+                    ) {
+                        shownContent.invoke(this)
+                    }
                 }
             }
         } else if (sheetSnapshotSize.width > 0 && sheetSnapshotSize.height > 0) {

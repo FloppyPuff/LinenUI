@@ -38,6 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,7 +101,7 @@ fun LinenDatePickerDialog(
     var showMonthYearPicker by remember { mutableStateOf(false) }
     var today by remember { mutableStateOf(LocalDate.now()) }
 
-    LaunchedEffect(visible, initialDate) {
+    LaunchedEffect(visible) {
         if (visible) {
             today = LocalDate.now()
             selectedDate = initialDate
@@ -301,6 +304,7 @@ private fun LinenDatePickerBody(
                                     .linenPressScale(interaction, pressedScale = 0.95f)
                                     .background(bg, LinenCobaltRadius.FieldShape)
                                     .border(0.75.dp, border, LinenCobaltRadius.FieldShape)
+                                    .semantics { selected = isSelected }
                                     .clickable(
                                         interactionSource = interaction,
                                         indication = null,
@@ -550,6 +554,14 @@ private fun CalendarDayCell(
                         Modifier
                     },
                 )
+                .semantics {
+                    this.selected = selected
+                    this.contentDescription = buildString {
+                        append("${date.year}年${date.monthValue}月${date.dayOfMonth}日 ")
+                        append(dayOfWeekFullLabel(date.dayOfWeek.value))
+                        if (todayInMonth) append(" 今天")
+                    }
+                }
                 .clickable(
                     interactionSource = interaction,
                     indication = null,

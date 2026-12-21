@@ -136,7 +136,7 @@ fun LinenFloatingReturnCapsule(
             modifier = Modifier.defaultMinSize(minHeight = 42.dp),
             surfaceModifier = surfaceModifier,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            hapticOnPress = true,
+            hapticOnPress = false,
             hapticOnClick = true,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

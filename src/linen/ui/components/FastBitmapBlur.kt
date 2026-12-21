@@ -17,12 +17,14 @@ object FastBitmapBlur {
         radius: Int,
         passes: Int = 3,
     ): IntArray {
-        if (width <= 1 || height <= 1 || radius <= 0 || pixels.size < width * height) {
+        val totalPixelsLong = width.toLong() * height.toLong()
+        if (width <= 1 || height <= 1 || radius <= 0 || totalPixelsLong > Int.MAX_VALUE || pixels.size < totalPixelsLong.toInt()) {
             return pixels.copyOf()
         }
+        val totalPixels = totalPixelsLong.toInt()
         val clampedRadius = radius.coerceIn(1, 40)
         var src = pixels.copyOf()
-        var dst = IntArray(width * height)
+        var dst = IntArray(totalPixels)
 
         repeat(passes.coerceIn(1, 3)) {
             boxBlurHorizontal(src, dst, width, height, clampedRadius)
@@ -42,28 +44,32 @@ object FastBitmapBlur {
         val maxX = width - 1
         for (y in 0 until height) {
             val rowOffset = y * width
+            var aSum = 0
             var rSum = 0
             var gSum = 0
             var bSum = 0
 
             for (i in -radius..radius) {
                 val p = src[rowOffset + i.coerceIn(0, maxX)]
+                aSum += (p ushr 24) and 0xFF
                 rSum += (p ushr 16) and 0xFF
                 gSum += (p ushr 8) and 0xFF
                 bSum += p and 0xFF
             }
 
             for (x in 0 until width) {
+                val a = (aSum / window).coerceIn(0, 255)
                 val r = (rSum / window).coerceIn(0, 255)
                 val g = (gSum / window).coerceIn(0, 255)
                 val b = (bSum / window).coerceIn(0, 255)
-                dst[rowOffset + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                dst[rowOffset + x] = (a shl 24) or (r shl 16) or (g shl 8) or b
 
                 val removeIdx = (x - radius).coerceIn(0, maxX)
                 val addIdx = (x + radius + 1).coerceIn(0, maxX)
                 val pRemove = src[rowOffset + removeIdx]
                 val pAdd = src[rowOffset + addIdx]
 
+                aSum += ((pAdd ushr 24) and 0xFF) - ((pRemove ushr 24) and 0xFF)
                 rSum += ((pAdd ushr 16) and 0xFF) - ((pRemove ushr 16) and 0xFF)
                 gSum += ((pAdd ushr 8) and 0xFF) - ((pRemove ushr 8) and 0xFF)
                 bSum += (pAdd and 0xFF) - (pRemove and 0xFF)
@@ -81,28 +87,32 @@ object FastBitmapBlur {
         val window = radius * 2 + 1
         val maxY = height - 1
         for (x in 0 until width) {
+            var aSum = 0
             var rSum = 0
             var gSum = 0
             var bSum = 0
 
             for (i in -radius..radius) {
                 val p = src[i.coerceIn(0, maxY) * width + x]
+                aSum += (p ushr 24) and 0xFF
                 rSum += (p ushr 16) and 0xFF
                 gSum += (p ushr 8) and 0xFF
                 bSum += p and 0xFF
             }
 
             for (y in 0 until height) {
+                val a = (aSum / window).coerceIn(0, 255)
                 val r = (rSum / window).coerceIn(0, 255)
                 val g = (gSum / window).coerceIn(0, 255)
                 val b = (bSum / window).coerceIn(0, 255)
-                dst[y * width + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                dst[y * width + x] = (a shl 24) or (r shl 16) or (g shl 8) or b
 
                 val removeY = (y - radius).coerceIn(0, maxY)
                 val addY = (y + radius + 1).coerceIn(0, maxY)
                 val pRemove = src[removeY * width + x]
                 val pAdd = src[addY * width + x]
 
+                aSum += ((pAdd ushr 24) and 0xFF) - ((pRemove ushr 24) and 0xFF)
                 rSum += ((pAdd ushr 16) and 0xFF) - ((pRemove ushr 16) and 0xFF)
                 gSum += ((pAdd ushr 8) and 0xFF) - ((pRemove ushr 8) and 0xFF)
                 bSum += (pAdd and 0xFF) - (pRemove and 0xFF)

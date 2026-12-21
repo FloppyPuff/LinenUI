@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -60,8 +61,8 @@ fun LinenWheelTimePickerDialog(
     onConfirm: (hour: Int, minute: Int) -> Unit,
 ) {
     val haptics = LocalLinenHaptics.current
-    var selectedHour by remember(visible, initialHour) { mutableIntStateOf(initialHour.coerceIn(0, 23)) }
-    var selectedMinute by remember(visible, initialMinute) { mutableIntStateOf(initialMinute.coerceIn(0, 59)) }
+    var selectedHour by remember(visible) { mutableIntStateOf(initialHour.coerceIn(0, 23)) }
+    var selectedMinute by remember(visible) { mutableIntStateOf(initialMinute.coerceIn(0, 59)) }
 
     LinenModalDialog(
         visible = visible,
@@ -70,6 +71,7 @@ fun LinenWheelTimePickerDialog(
         dismissButton = {
             LinenSecondaryButton(
                 text = "取消",
+                hapticOnClick = false,
                 onClick = {
                     haptics.click()
                     onDismiss()
@@ -79,6 +81,7 @@ fun LinenWheelTimePickerDialog(
         confirmButton = {
             LinenPrimaryButton(
                 text = "确定",
+                hapticOnClick = false,
                 onClick = {
                     haptics.confirm()
                     onConfirm(selectedHour, selectedMinute)
@@ -175,7 +178,8 @@ private fun CyclicNumberWheel(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
     val snapFling = rememberSnapFlingBehavior(lazyListState = listState)
 
-    val centeredIndex by remember {
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val centeredIndex by remember(startIndex) {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
             val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
@@ -185,13 +189,13 @@ private fun CyclicNumberWheel(
         }
     }
 
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, count) {
         snapshotFlow { centeredIndex % count }
             .distinctUntilChanged()
             .drop(1)
             .collect { value ->
                 haptics.tick()
-                onValueChange(value)
+                currentOnValueChange(value)
             }
     }
 

@@ -39,6 +39,10 @@ internal suspend fun captureBlurredWindowBackdrop(
     )
 }
 
+private val MainPixelCopyHandler by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Handler(Looper.getMainLooper())
+}
+
 private suspend fun captureBlurredWindowBackdropInternal(
     anchorView: View,
     maxWidthPx: Int,
@@ -52,30 +56,50 @@ private suspend fun captureBlurredWindowBackdropInternal(
     val height = decor.height
     if (width <= 0 || height <= 0) return null
 
-    val source = runCatching {
-        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    // Direct downsampled PixelCopy destination avoids allocating a ~18MB full-res bitmap on main thread.
+    val safeMaxWidth = maxWidthPx.coerceAtLeast(32)
+    val scale = (safeMaxWidth.toFloat() / width.toFloat()).coerceIn(0.05f, 1f)
+    val targetWidth = (width * scale).roundToInt().coerceAtLeast(2)
+    val targetHeight = (height * scale).roundToInt().coerceAtLeast(2)
+    val dest = runCatching {
+        Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
     }.getOrNull() ?: return null
 
+    val srcRect = android.graphics.Rect(0, 0, width, height)
     val copied = suspendCancellableCoroutine<Boolean> { continuation ->
+        var cancelled = false
         val listener = PixelCopy.OnPixelCopyFinishedListener { result ->
+            if (cancelled) {
+                runCatching { dest.recycle() }
+                return@OnPixelCopyFinishedListener
+            }
             if (continuation.isActive) {
                 continuation.resume(result == PixelCopy.SUCCESS)
+            } else {
+                runCatching { dest.recycle() }
             }
         }
+        continuation.invokeOnCancellation {
+            cancelled = true
+        }
         runCatching {
-            PixelCopy.request(window, source, listener, Handler(Looper.getMainLooper()))
+            PixelCopy.request(window, srcRect, dest, listener, MainPixelCopyHandler)
         }.onFailure {
-            if (continuation.isActive) continuation.resume(false)
+            if (continuation.isActive) {
+                continuation.resume(false)
+            } else {
+                runCatching { dest.recycle() }
+            }
         }
     }
     if (!copied) {
-        runCatching { source.recycle() }
+        runCatching { dest.recycle() }
         return null
     }
 
     return blurBitmapToBackdrop(
-        source = source,
-        maxWidthPx = maxWidthPx,
+        source = dest,
+        maxWidthPx = safeMaxWidth,
         blurRadius = blurRadius,
         passes = passes,
         recycleSource = true,

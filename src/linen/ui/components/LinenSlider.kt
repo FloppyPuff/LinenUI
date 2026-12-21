@@ -46,9 +46,13 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -252,6 +256,24 @@ fun LinenSliderRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(30.dp)
+                    .semantics {
+                        contentDescription = label
+                        stateDescription = valueText
+                        progressBarRangeInfo = ProgressBarRangeInfo(
+                            current = currentValue.coerceIn(valueRange.start, valueRange.endInclusive),
+                            range = valueRange,
+                        )
+                        setProgress { targetValue ->
+                            val clamped = targetValue.coerceIn(valueRange.start, valueRange.endInclusive)
+                            if (clamped != currentValue) {
+                                currentOnValueChange(clamped)
+                                currentOnFinished?.invoke()
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    }
                     .pointerInput(valueRange, hapticBucketCount) {
                         val thumbRadiusPx = 10.dp.toPx()
                         val edgeInsetPx = thumbRadiusPx + 1.5.dp.toPx()

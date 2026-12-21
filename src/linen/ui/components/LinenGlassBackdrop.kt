@@ -75,20 +75,24 @@ val LocalGlassBackdrop = compositionLocalOf<LinenGlassBackdropState?> { null }
  */
 @Stable
 class MainGlassScrollTracker {
-    private val states = mutableStateListOf<ScrollState?>(null, null, null)
+    private val states = mutableStateListOf<ScrollState?>()
 
     fun register(tabIndex: Int, scrollState: ScrollState) {
-        if (tabIndex in 0..2 && states[tabIndex] !== scrollState) {
+        if (tabIndex < 0) return
+        while (states.size <= tabIndex) {
+            states.add(null)
+        }
+        if (states[tabIndex] !== scrollState) {
             states[tabIndex] = scrollState
         }
     }
 
     fun readScrollValue(tabIndex: Int): Int {
-        return if (tabIndex in 0..2) states[tabIndex]?.value ?: 0 else 0
+        return states.getOrNull(tabIndex)?.value ?: 0
     }
 
     fun isScrolling(tabIndex: Int): Boolean {
-        return if (tabIndex in 0..2) states[tabIndex]?.isScrollInProgress == true else false
+        return states.getOrNull(tabIndex)?.isScrollInProgress == true
     }
 }
 
@@ -330,7 +334,7 @@ class LinenGlassBackdropState(
         private set
 
     fun recordAndDraw(scope: ContentDrawScope) {
-        if (isRecordingSource) {
+        if (isRecordingSource || scope.size.width < 1f || scope.size.height < 1f) {
             scope.drawContent()
             return
         }
@@ -1032,7 +1036,8 @@ fun Modifier.linenGlassSurface(
                             srcCoords.isAttached &&
                             dstCoords.isAttached
                         ) {
-                            srcCoords.localPositionOf(dstCoords, Offset.Zero)
+                            runCatching { srcCoords.localPositionOf(dstCoords, Offset.Zero) }
+                            .getOrElse { targetPosHolder[0] - bd.sourcePositionInRoot }
                         } else {
                             targetPosHolder[0] - bd.sourcePositionInRoot
                         }
@@ -1225,7 +1230,8 @@ fun Modifier.linenProgressiveGlassEdge(
                         srcCoords.isAttached &&
                         dstCoords.isAttached
                     ) {
-                        srcCoords.localPositionOf(dstCoords, Offset.Zero)
+                        runCatching { srcCoords.localPositionOf(dstCoords, Offset.Zero) }
+                            .getOrElse { targetPosHolder[0] - bd.sourcePositionInRoot }
                     } else {
                         targetPosHolder[0] - bd.sourcePositionInRoot
                     }
@@ -1423,7 +1429,8 @@ fun Modifier.linenGlassScrim(
                             srcCoords.isAttached &&
                             dstCoords.isAttached
                         ) {
-                            srcCoords.localPositionOf(dstCoords, Offset.Zero)
+                            runCatching { srcCoords.localPositionOf(dstCoords, Offset.Zero) }
+                            .getOrElse { targetPosHolder[0] - bd.sourcePositionInRoot }
                         } else {
                             targetPosHolder[0] - bd.sourcePositionInRoot
                         }

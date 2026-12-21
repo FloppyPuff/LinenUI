@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -307,7 +308,8 @@ fun LinenBottomDockScrim(
 ) {
     val colors = LocalLinenColors.current
     val reducedMotion = rememberReducedMotion()
-    val glassActive = LocalGlassBlurEnabled.current &&
+    val glassActive = LocalGlassBackdrop.current != null &&
+        LocalGlassBlurEnabled.current &&
         !reducedMotion &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // 硬件玻璃开启时，底部对称渐进模糊已由主壳兄弟层统一承接；页内源层保持 100% 原始色彩，杜绝提前洗白或二次模糊
@@ -1079,8 +1081,8 @@ private fun LiquidTabBarContentLayer(
             )
         }
     }
-    val outlinePainters = items.map { rememberVectorPainter(it.icon) }
-    val filledPainters = items.map { rememberVectorPainter(it.selectedIcon) }
+    val outlinePainters = items.map { key(it.icon) { rememberVectorPainter(it.icon) } }
+    val filledPainters = items.map { key(it.selectedIcon) { rememberVectorPainter(it.selectedIcon) } }
     val lensPath = remember { Path() }
 
     Layout(
