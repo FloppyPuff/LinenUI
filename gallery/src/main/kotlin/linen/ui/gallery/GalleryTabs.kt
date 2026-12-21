@@ -153,7 +153,7 @@ internal fun ShowcaseTab(
                         color = colors.ink,
                     )
                     Text(
-                        text = "FPS 流畅度基线 · 152 项单测全绿",
+                        text = "FPS 流畅度基线 · 162 项单测全绿",
                         style = LinenCobaltTypography.rowSub,
                         color = colors.secondary,
                     )
