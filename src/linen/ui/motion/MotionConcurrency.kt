@@ -36,6 +36,7 @@ object MotionConcurrencyPolicy {
         targetPage: Int,
         offsetFraction: Float,
     ): Boolean {
+        if (!offsetFraction.isFinite()) return true
         return targetPage != currentPage || abs(offsetFraction) >= PAGE_SETTLE_EPSILON
     }
 
@@ -47,6 +48,7 @@ object MotionConcurrencyPolicy {
         offsetFraction: Float,
     ): Boolean {
         if (ownerTab == null) return false
+        if (!offsetFraction.isFinite()) return true
         return currentPage != ownerTab ||
             targetPage != ownerTab ||
             abs(offsetFraction) >= PAGE_SETTLE_EPSILON
@@ -84,7 +86,9 @@ object MotionConcurrencyPolicy {
     fun clampSilentScrollTarget(before: Int, deltaPx: Float, maxValue: Int): Int {
         if (deltaPx.isNaN() || deltaPx == 0f) return before
         val upper = maxValue.coerceAtLeast(0)
-        return (before + deltaPx.roundToInt()).coerceIn(0, upper)
+        if (!deltaPx.isFinite()) return if (deltaPx > 0f) upper else 0
+        val target = before.toLong() + deltaPx.roundToInt().toLong()
+        return target.coerceIn(0L, upper.toLong()).toInt()
     }
 
 

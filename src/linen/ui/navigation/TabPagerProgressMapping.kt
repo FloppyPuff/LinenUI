@@ -6,7 +6,7 @@ package linen.ui.navigation
  * - [page] 取最近整页，[offsetFraction] 严格落在 `HorizontalPager` 要求的 `[-0.5f, 0.5f]`；
  * - 合法区间内满足还原公式 `page + offsetFraction == clampedProgress`。
  */
-internal fun mapContinuousProgressToPager(
+fun mapContinuousProgressToPager(
     progress: Float,
     pageCount: Int,
 ): Pair<Int, Float> {

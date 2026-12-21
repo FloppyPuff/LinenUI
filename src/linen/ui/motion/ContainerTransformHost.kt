@@ -170,6 +170,11 @@ internal class ContainerTransformSession<T : Any>(
     /** 预测性返回已触边激活标志：在 onPredictiveBackStart 同步置 true，防止首帧仍判定为全屏遮蔽造成背景闪清 */
     internal var isPredictiveBackActive by mutableStateOf(false)
         private set
+    /** 显式失效标志（如源条目删除/迁移）：预测返回取消时必须保留，绝不飞回失效槽位 */
+    private var anchorExplicitlyInvalidated = false
+    /** 正在执行预测返回取消回弹时禁止立刻重录 targetSnapshotLayer */
+    internal var isCancellingPredictiveBack by mutableStateOf(false)
+        private set
     internal var fallbackFadeOut by mutableStateOf(false)
     internal var rootSize by mutableStateOf(Size.Zero)
 
@@ -333,6 +338,13 @@ internal class ContainerTransformSession<T : Any>(
     }
 
     internal fun releaseOwnedLayerOnDispose() {
+        silentSession?.let { pending ->
+            if (!pending.guardReleaseScheduled) {
+                pending.guardReleaseScheduled = true
+                silentScrollTargets.endSession(pending.tab)
+            }
+            silentSession = null
+        }
         anchorRegistry.clearSourceCapture(currentEntry?.anchorKey)
         releaseEntryLayer(currentEntry)
     }
@@ -468,11 +480,14 @@ internal class ContainerTransformSession<T : Any>(
      * - 收起：`((p-0.10)/0.90)^1.50`，视觉进度 0.10 以下清零，与容器落位同步恢复清晰；
      * - 方向反转用锚点归一化保持连续；预测性侧滑时按 backFactor = 1 - pBack * 0.65 减轻景深。
      */
+    internal fun displayCurveProgress(rawP: Float = displayFlightProgress().coerceIn(0f, 1f)): Float =
+        if (isAwaitingCommitSnap) 1f else visualProgress(rawP, isClosing)
+
     val effectiveDepthProgress: Float
         get() {
             if (currentEntry == null || !activeProfile.isDepthBlurEnabled) return 0f
             val rawP = displayFlightProgress().coerceIn(0f, 1f)
-            val p = visualProgress(rawP, isClosing)
+            val p = displayCurveProgress(rawP)
             val anchorP = visualProgress(depthAnchorProgress, isClosing)
             val back = predictiveProgress.value.coerceIn(0f, 1f)
             val depth = ContainerMotionTokens.computeUnifiedDepthProgress(
@@ -822,6 +837,7 @@ internal class ContainerTransformSession<T : Any>(
      */
     fun invalidateAnchor() {
         if (currentEntry != null) {
+            anchorExplicitlyInvalidated = true
             fallbackFadeOut = true
         }
     }
@@ -1029,34 +1045,45 @@ internal class ContainerTransformSession<T : Any>(
         commitStartCornerDp = null
         isAwaitingCommitSnap = false
         isPredictiveBackActive = false
+        isCancellingPredictiveBack = true
         predictiveEdge = 0
         predictiveTouchYDeltaPx = 0f
+        lateSourceCapturedLayer?.let { layer ->
+            if (!layer.isReleased) graphicsContext?.releaseGraphicsLayer(layer)
+        }
+        lateSourceCapturedLayer = null
         captureResetSeq++
-        // 取消返回后按实时锚点重新裁决降级状态，避免残留 fallbackFadeOut 让底板在回弹期半透明
-        fallbackFadeOut = resolveLiveReturnRect(expectedEntry) == null
+        // 取消返回后按实时锚点与显式失效标记重新裁决降级状态，绝不覆盖显式 invalidateAnchor()
+        fallbackFadeOut = anchorExplicitlyInvalidated || resolveLiveReturnRect(expectedEntry) == null
         // 注意：不清空 openStart 打断锚点，确保反向重开途中触发预测返回取消时外框仍然连续
         activeAnimationJob = scope.launch {
-            val profile = activeProfile
-            launch {
-                if (!profile.isContainerTransformEnabled) {
-                    predictiveProgress.snapTo(0f)
-                } else {
-                    predictiveProgress.animateTo(0f, profile.predictiveCancelSpring)
+            try {
+                val profile = activeProfile
+                launch {
+                    if (!profile.isContainerTransformEnabled) {
+                        predictiveProgress.snapTo(0f)
+                    } else {
+                        predictiveProgress.animateTo(0f, profile.predictiveCancelSpring)
+                    }
+                    predictiveTouchYDeltaPx = 0f
                 }
-                predictiveTouchYDeltaPx = 0f
-            }
-            if (displayFlightProgress() < 0.999f) {
-                if (!profile.isContainerTransformEnabled) {
-                    flightProgress.animateTo(1f, tween(profile.fadeDurationMs))
-                } else {
-                    flightProgress.animateTo(1f, profile.boundsSpring)
+                if (displayFlightProgress() < 0.999f) {
+                    if (!profile.isContainerTransformEnabled) {
+                        flightProgress.animateTo(1f, tween(profile.fadeDurationMs))
+                    } else {
+                        flightProgress.animateTo(1f, profile.boundsSpring)
+                    }
                 }
-            }
-            // 收尾对齐到绝对满屏，杜绝弹簧阈值提前停在中缩窗状态
-            if (displayFlightProgress() > 0.98f) {
-                flightProgress.snapTo(1f)
-                depthAnchorProgress = 1f
-                depthAnchorDepth = 1f
+                // 收尾对齐到绝对满屏，杜绝弹簧阈值提前停在中缩窗状态
+                if (displayFlightProgress() > 0.98f) {
+                    flightProgress.snapTo(1f)
+                    depthAnchorProgress = 1f
+                    depthAnchorDepth = 1f
+                }
+            } finally {
+                if (currentEntry === expectedEntry) {
+                    isCancellingPredictiveBack = false
+                }
             }
         }
     }
@@ -1134,11 +1161,11 @@ internal class ContainerTransformSession<T : Any>(
                     flightProgress.animateTo(0f, tween(profile.fadeDurationMs))
                 } else {
                     // 保留收敛后的手势实际划动速度驱动收起弹簧（停稳 >80ms 已归零）；
-                    // 对负向收起初速度做温和钳制，避免轻扫触发过快「瞬吸」
+                    // 与 PredictiveBackVelocityTracker.MAX_RELEASE_VELOCITY 单源对齐
                     flightProgress.animateTo(
                         targetValue = 0f,
                         animationSpec = profile.predictiveCommitSpring,
-                        initialVelocity = releaseVelocity.coerceIn(-1.6f, 0f),
+                        initialVelocity = releaseVelocity.coerceIn(-PredictiveBackVelocityTracker.MAX_RELEASE_VELOCITY, 0f),
                     )
                 }
             } finally {
@@ -1240,6 +1267,8 @@ internal class ContainerTransformSession<T : Any>(
         if (currentEntry === entry) {
             anchorRegistry.clearSourceCapture(entry.anchorKey)
             instantFullscreenEntryId = -1L
+            anchorExplicitlyInvalidated = false
+            isCancellingPredictiveBack = false
             currentEntry = null
             releaseEntryLayer(entry)
             isClosing = false
@@ -1328,7 +1357,7 @@ class ContainerTransformController<T : Any>(
         get() = sessions.any { it.isPredictiveBackInFlight }
 
     val isRestingOpaqueFullscreen: Boolean
-        get() = sessions.isNotEmpty() && sessions.all { it.isRestingOpaqueFullscreen }
+        get() = sessions.lastOrNull()?.isRestingOpaqueFullscreen == true
 
     val shouldBlockUnderlyingTouches: Boolean
         get() {
@@ -1501,13 +1530,13 @@ fun <T : Any> rememberContainerTransformController(
     }
     if (bindToRegistry) {
         DisposableEffect(anchorRegistry, controller) {
-            anchorRegistry.bindHiddenKeysProvider { controller.hiddenAnchorKeys }
-            anchorRegistry.bindSourceAlphaProvider { key -> controller.sourceAlphaForKey(key) }
-            anchorRegistry.bindFreezeUpdatesProvider { controller.isVisible }
+            anchorRegistry.bindHiddenKeysProvider(provider = { controller.hiddenAnchorKeys }, owner = controller)
+            anchorRegistry.bindSourceAlphaProvider(provider = { key -> controller.sourceAlphaForKey(key) }, owner = controller)
+            anchorRegistry.bindFreezeUpdatesProvider(provider = { controller.isVisible }, owner = controller)
             onDispose {
-                anchorRegistry.bindHiddenKeysProvider { emptySet() }
-                anchorRegistry.bindSourceAlphaProvider(null)
-                anchorRegistry.bindFreezeUpdatesProvider { false }
+                anchorRegistry.unbindHiddenKeysProvider(owner = controller)
+                anchorRegistry.unbindSourceAlphaProvider(owner = controller)
+                anchorRegistry.unbindFreezeUpdatesProvider(owner = controller)
             }
         }
     }
@@ -1634,14 +1663,6 @@ private fun <T : Any> ContainerTransformSessionLayer(
                 session.markOverlayReady()
             }
             val pagePaperColor = colors.paper.copy(alpha = 1f)
-            val paperFadeBrush = remember(pagePaperColor) {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        pagePaperColor.copy(alpha = 0f),
-                        pagePaperColor,
-                    ),
-                )
-            }
             // 源底色在绘制期实时读取：浮层打开期间切换主题/配色后，收起底板立即跟随新主题，
             // 不再沿用打开瞬间的旧主题 surfaceColor 造成落位暗色块残影
             fun resolveStartSurfaceColor(): Color {
@@ -1878,8 +1899,8 @@ private fun <T : Any> ContainerTransformSessionLayer(
                         val hasAnchor = !session.fallbackFadeOut &&
                             (entry.initialRect != null || session.resolveLiveReturnRect(entry) != null)
 
-                        // 视觉进度统一重映射：返程 [收敛阈值, 1] → [0, 1]，保证所有尾帧视觉属性在交接点精确归零
-                        val curveP = if (simpleFadeMode) p else session.visualProgress(p, session.isClosing)
+                        // 视觉进度统一重映射：返程 [收敛阈值, 1] → [0, 1]，并在等待 snapTo(1f) 帧锁定 1f 消除闪烁
+                        val curveP = if (simpleFadeMode) p else session.displayCurveProgress(p)
                         // 分场景双内容 Crossfade：场景 A 不缩放；场景 B 限制最小缩放 + 底色融合
                         val targetContentAlpha = resolveTargetContentAlpha(curveP, p, hasAnchor)
                         val sourceContentAlpha = resolveSourceContentAlpha(curveP, p, hasAnchor)
@@ -2051,9 +2072,17 @@ private fun <T : Any> ContainerTransformSessionLayer(
                                             (curRect.height * 0.45f).coerceAtLeast(0f),
                                         )
                                         if (maskHeight > 0.5f) {
+                                            val maskTop = curRect.bottom - maskHeight
                                             drawRect(
-                                                brush = paperFadeBrush,
-                                                topLeft = Offset(curRect.left, curRect.bottom - maskHeight),
+                                                brush = Brush.verticalGradient(
+                                                    colors = listOf(
+                                                        pagePaperColor.copy(alpha = 0f),
+                                                        pagePaperColor,
+                                                    ),
+                                                    startY = maskTop,
+                                                    endY = curRect.bottom,
+                                                ),
+                                                topLeft = Offset(curRect.left, maskTop),
                                                 size = Size(curRect.width, maskHeight),
                                                 alpha = featherAlpha,
                                             )
@@ -2218,7 +2247,7 @@ private fun <T : Any> ContainerTransformSessionLayer(
                                 val (curRect, _) = computeCurrentRectAndCorner(size.width, size.height)
                                 val hasAnchor = !session.fallbackFadeOut &&
                                     (entry.initialRect != null || session.resolveLiveReturnRect(entry) != null)
-                                val curveP = if (simpleFadeMode) p else session.visualProgress(p, session.isClosing)
+                                val curveP = if (simpleFadeMode) p else session.displayCurveProgress(p)
                                 val contentScale = if (hasAnchor && isSceneB) {
                                     ContainerMotionTokens.computeSceneBTargetScale(curveP)
                                 } else {
@@ -2240,8 +2269,10 @@ private fun <T : Any> ContainerTransformSessionLayer(
                                 scaleX = contentScale
                                 scaleY = contentScale
                                 alpha = if (hasAnchor) {
-                                    if (pBack > 0.001f && !session.isClosing && p >= 0.95f) {
-                                        1f
+                                    if (pBack > 0.001f && !session.isClosing) {
+                                        val baseAlpha = resolveTargetContentAlpha(curveP, p, hasAnchor = true)
+                                        // Smoothly lift content alpha during mid-open predictive back drag so no blank window appears.
+                                        maxOf(baseAlpha, (pBack * 6f).coerceIn(0f, 1f))
                                     } else {
                                         resolveTargetContentAlpha(curveP, p, hasAnchor = true)
                                     }
@@ -2252,7 +2283,8 @@ private fun <T : Any> ContainerTransformSessionLayer(
                             .drawWithContent {
                                 // 展开与静止全屏滚动期间零离屏重录，仅在进入收起或预测性返回首帧按需抓取 1 次硬件快照；
                                 // 录制后等待至少 1 帧提交再开启 useSnapshotLayer，严禁出现任何 1 帧纯色空板。
-                                val shouldCapture = (session.isClosing || session.predictiveProgress.value > 0.001f) &&
+                                val shouldCapture = (session.isClosing || session.isPredictiveBackActive) &&
+                                    !session.isCancellingPredictiveBack &&
                                     !captureScheduled[0]
                                 if (shouldCapture && !targetSnapshotLayer.isReleased) {
                                     targetSnapshotLayer.alpha = 1f

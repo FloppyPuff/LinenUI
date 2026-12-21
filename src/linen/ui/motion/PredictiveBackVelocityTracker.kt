@@ -16,12 +16,14 @@ class PredictiveBackVelocityTracker(
     private val maxReleaseVelocity: Float = MAX_RELEASE_VELOCITY,
 ) {
     private var hasSample: Boolean = false
+    private var sampleCount: Int = 0
     private var lastProgress: Float = 0f
     private var lastEventNanos: Long = 0L
     private var velocityPerSecond: Float = 0f
 
     fun reset() {
         hasSample = false
+        sampleCount = 0
         lastProgress = 0f
         lastEventNanos = 0L
         velocityPerSecond = 0f
@@ -45,7 +47,14 @@ class PredictiveBackVelocityTracker(
         if (dtNanos >= minSampleDtNanos) {
             val rawVelocity = (clamped - lastProgress) * NANOS_PER_SECOND / dtNanos.toFloat()
             if (rawVelocity.isFinite()) {
-                velocityPerSecond = rawVelocity.coerceIn(-maxRawVelocityPerSec, maxRawVelocityPerSec)
+                val clampedRaw = rawVelocity.coerceIn(-maxRawVelocityPerSec, maxRawVelocityPerSec)
+                // Smooth only forward progression; any stall/pullback clears positive momentum immediately.
+                velocityPerSecond = if (sampleCount > 0 && clampedRaw > 0f && velocityPerSecond > 0f) {
+                    velocityPerSecond * 0.35f + clampedRaw * 0.65f
+                } else {
+                    clampedRaw
+                }
+                sampleCount += 1
             }
             lastProgress = clamped
             lastEventNanos = uptimeNanos

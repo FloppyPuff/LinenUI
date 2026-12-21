@@ -4,9 +4,13 @@ import android.os.Build
 import android.view.RoundedCorner
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
@@ -1058,6 +1062,7 @@ object ContainerMotionTokens {
     ): Rect {
         if (rootWidthPx <= 0f || rootHeightPx <= 0f) return Rect.Zero
         val p = progress.coerceIn(0f, 1f)
+        if (p <= 0f) return Rect(0f, 0f, rootWidthPx, rootHeightPx)
         val eased = easeOutPower(p, 1.55f)
         val scale = lerp(1f, PREDICTIVE_MIN_SCALE, eased)
         val w = rootWidthPx * scale
@@ -1195,19 +1200,29 @@ data class CornerRadiiDp(
 fun rememberScreenCornerRadiusDp(): Float {
     val view = LocalView.current
     val density = LocalDensity.current
-    return remember(view, density) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val insets = view.rootWindowInsets
-            val tl = insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
-            val tr = insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0
-            val radiusPx = maxOf(tl, tr)
-            if (radiusPx > 0) {
-                with(density) { radiusPx.toDp().value }.coerceIn(0f, 48f)
-            } else {
-                0f
+
+    fun readRadiusDp(): Float {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0f
+        val insets = view.rootWindowInsets ?: return 0f
+        val tl = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
+        val tr = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0
+        val radiusPx = maxOf(tl, tr)
+        return if (radiusPx > 0) with(density) { radiusPx.toDp().value }.coerceIn(0f, 48f) else 0f
+    }
+
+    var radiusDp by remember(view, density) { mutableFloatStateOf(readRadiusDp()) }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        DisposableEffect(view, density) {
+            val listener = object : android.view.View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: android.view.View) {
+                    radiusDp = readRadiusDp()
+                }
+                override fun onViewDetachedFromWindow(v: android.view.View) = Unit
             }
-        } else {
-            0f
+            view.addOnAttachStateChangeListener(listener)
+            radiusDp = readRadiusDp()
+            onDispose { view.removeOnAttachStateChangeListener(listener) }
         }
     }
+    return radiusDp
 }

@@ -7,7 +7,7 @@ package linen.ui.navigation
  * - [release] 只在结束协程仍持有当前序号时才允许清零，杜绝取消旧协程在下一帧 `finally`
  *   中误清掉新任务刚置位的 `isTapPagerDriven`。
  */
-internal class TapSwitchDriveGate {
+class TapSwitchDriveGate {
     var token: Long = 0L
         private set
     var isDriven: Boolean = false

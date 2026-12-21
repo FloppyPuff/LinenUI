@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -24,27 +25,29 @@ private val DepthScrimDark = Color(0xFF000000)
  * 避免每帧重复分配 RenderEffect 对象，静止态（`blurPx < 0.5f`）立即返回 `null` 释放 GPU 资源。
  */
 private class DepthBlurCache {
-    private var lastBlurPx: Float = 0f
+    private var lastQuarterDp: Int = 0
     private var cachedEffect: RenderEffect? = null
 
-    fun resolve(blurPx: Float): RenderEffect? {
-        if (blurPx < 0.5f) {
-            lastBlurPx = 0f
+    fun resolve(blurDp: Float, density: Float): RenderEffect? {
+        val quarterDp = (blurDp * 4f).toInt().coerceAtLeast(0)
+        val blurPx = (quarterDp / 4f) * density
+        if (quarterDp == 0 || blurPx < 0.5f) {
+            lastQuarterDp = 0
             cachedEffect = null
             return null
         }
         val existing = cachedEffect
-        if (existing != null && lastBlurPx == blurPx) {
+        if (existing != null && lastQuarterDp == quarterDp) {
             return existing
         }
         val created = BlurEffect(blurPx, blurPx, TileMode.Clamp)
-        lastBlurPx = blurPx
+        lastQuarterDp = quarterDp
         cachedEffect = created
         return created
     }
 
     fun clear() {
-        lastBlurPx = 0f
+        lastQuarterDp = 0
         cachedEffect = null
     }
 }
@@ -62,6 +65,9 @@ fun Modifier.depthBackgroundTransition(
     isOccludedProvider: () -> Boolean = { false },
 ): Modifier {
     val blurCache = remember { DepthBlurCache() }
+    DisposableEffect(blurCache) {
+        onDispose { blurCache.clear() }
+    }
     return this.graphicsLayer {
         val p = depthProgressProvider().coerceIn(0f, 1f)
         if (p <= 0.001f || reducedMotion || isOccludedProvider()) {
@@ -77,8 +83,7 @@ fun Modifier.depthBackgroundTransition(
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val blurDp = ContainerMotionTokens.computeDepthBlurDp(p)
-            val blurPx = blurDp * density
-            renderEffect = blurCache.resolve(blurPx)
+            renderEffect = blurCache.resolve(blurDp = blurDp, density = density)
         } else {
             blurCache.clear()
             renderEffect = null

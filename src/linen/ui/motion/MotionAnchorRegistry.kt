@@ -129,16 +129,56 @@ class MotionAnchorRegistry {
         hiddenKeyProvider = provider
     }
 
+    private var hiddenKeysOwner: Any? = null
+    private var sourceAlphaOwner: Any? = null
+    private var freezeUpdatesOwner: Any? = null
+
     fun bindHiddenKeysProvider(provider: () -> Set<String>) {
+        bindHiddenKeysProvider(provider = provider, owner = null)
+    }
+
+    fun bindHiddenKeysProvider(provider: () -> Set<String>, owner: Any?) {
+        hiddenKeysOwner = owner
         hiddenKeysProvider = provider
     }
 
+    fun unbindHiddenKeysProvider(owner: Any) {
+        if (hiddenKeysOwner === owner) {
+            hiddenKeysOwner = null
+            hiddenKeysProvider = { emptySet() }
+        }
+    }
+
     fun bindSourceAlphaProvider(provider: ((String) -> Float)?) {
+        bindSourceAlphaProvider(provider = provider, owner = null)
+    }
+
+    fun bindSourceAlphaProvider(provider: ((String) -> Float)?, owner: Any?) {
+        sourceAlphaOwner = owner
         sourceAlphaProvider = provider
     }
 
+    fun unbindSourceAlphaProvider(owner: Any) {
+        if (sourceAlphaOwner === owner) {
+            sourceAlphaOwner = null
+            sourceAlphaProvider = null
+        }
+    }
+
     fun bindFreezeUpdatesProvider(provider: () -> Boolean) {
+        bindFreezeUpdatesProvider(provider = provider, owner = null)
+    }
+
+    fun bindFreezeUpdatesProvider(provider: () -> Boolean, owner: Any?) {
+        freezeUpdatesOwner = owner
         freezeUpdatesProvider = provider
+    }
+
+    fun unbindFreezeUpdatesProvider(owner: Any) {
+        if (freezeUpdatesOwner === owner) {
+            freezeUpdatesOwner = null
+            freezeUpdatesProvider = { false }
+        }
     }
 
     fun isHidden(key: String): Boolean =
@@ -211,6 +251,7 @@ class MotionAnchorRegistry {
 
     fun unregister(key: String) {
         anchors.remove(key)
+        clearSourceCapture(key)
     }
 
     /**
@@ -272,7 +313,7 @@ class MotionAnchorRegistry {
     fun prepareAnchorForOpen(key: String, rootSize: Size): Rect? {
         val snap = anchors[key] ?: return null
         val coords = snap.coordinates?.takeIf { it.isAttached }
-        val liveBounds = coords?.unclippedBoundsInRoot()
+        val liveBounds = coords?.unclippedBoundsInRoot()?.takeIf { it.width > 1f && it.height > 1f }
         val liveViewport = snap.viewportProvider?.invoke()
         if (liveBounds == null && liveViewport == null) {
             return resolveOpenBounds(key, rootSize)
@@ -376,10 +417,10 @@ class MotionAnchorRegistry {
         val entries = anchors.entries.toList()
         for ((key, snap) in entries) {
             val coords = snap.coordinates?.takeIf { it.isAttached } ?: continue
-            val liveBounds = coords.unclippedBoundsInRoot()
+            val liveBounds = coords.unclippedBoundsInRoot().takeIf { it.width > 1f && it.height > 1f }
             val liveViewport = snap.viewportProvider?.invoke()
             anchors[key] = snap.copy(
-                boundsInRoot = liveBounds,
+                boundsInRoot = liveBounds ?: snap.boundsInRoot,
                 viewportClipRect = liveViewport ?: snap.viewportClipRect,
             )
         }
