@@ -36,6 +36,7 @@ import linen.ui.haptics.LocalLinenHaptics
 import linen.ui.theme.DisplayFontFamily
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -59,10 +60,15 @@ fun LinenWheelTimePickerDialog(
     initialMinute: Int,
     onDismiss: () -> Unit,
     onConfirm: (hour: Int, minute: Int) -> Unit,
+    minuteStep: Int = 1,
 ) {
+    val safeStep = minuteStep.coerceIn(1, 30)
     val haptics = LocalLinenHaptics.current
     var selectedHour by remember(visible) { mutableIntStateOf(initialHour.coerceIn(0, 23)) }
-    var selectedMinute by remember(visible) { mutableIntStateOf(initialMinute.coerceIn(0, 59)) }
+    var selectedMinute by remember(visible) {
+        val clamped = initialMinute.coerceIn(0, 59)
+        mutableIntStateOf((clamped / safeStep) * safeStep)
+    }
 
     LinenModalDialog(
         visible = visible,
@@ -91,8 +97,9 @@ fun LinenWheelTimePickerDialog(
     ) {
         if (visible) {
             DualWheelTimeBody(
-                initialHour = initialHour.coerceIn(0, 23),
-                initialMinute = initialMinute.coerceIn(0, 59),
+                initialHour = selectedHour,
+                initialMinute = selectedMinute,
+                minuteStep = safeStep,
                 onHourChange = { selectedHour = it },
                 onMinuteChange = { selectedMinute = it },
             )
@@ -104,12 +111,15 @@ fun LinenWheelTimePickerDialog(
 private fun DualWheelTimeBody(
     initialHour: Int,
     initialMinute: Int,
+    minuteStep: Int,
     onHourChange: (Int) -> Unit,
     onMinuteChange: (Int) -> Unit,
 ) {
     val colors = LocalLinenColors.current
     val dividerColor = colors.hairline.copy(alpha = if (colors.isDark) 0.72f else 0.85f)
     val wheelHeight = WHEEL_ITEM_HEIGHT * VISIBLE_ROWS
+    val minuteCount = (60 / minuteStep).coerceAtLeast(1)
+    val initialMinuteIndex = (initialMinute / minuteStep).coerceIn(0, minuteCount - 1)
 
     Box(
         modifier = Modifier
@@ -137,8 +147,8 @@ private fun DualWheelTimeBody(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CyclicNumberWheel(
@@ -147,10 +157,19 @@ private fun DualWheelTimeBody(
                 onValueChange = onHourChange,
                 modifier = Modifier.width(88.dp),
             )
+            Text(
+                text = ":",
+                color = colors.ink,
+                fontFamily = DisplayFontFamily,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
             CyclicNumberWheel(
-                count = 60,
-                initialValue = initialMinute,
-                onValueChange = onMinuteChange,
+                count = minuteCount,
+                initialValue = initialMinuteIndex,
+                displayMultiplier = minuteStep,
+                onValueChange = { idx -> onMinuteChange(idx * minuteStep) },
                 modifier = Modifier.width(88.dp),
             )
         }
@@ -163,9 +182,11 @@ private fun CyclicNumberWheel(
     initialValue: Int,
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    displayMultiplier: Int = 1,
 ) {
     val colors = LocalLinenColors.current
     val haptics = LocalLinenHaptics.current
+    val reducedMotion = rememberReducedMotion()
     val scope = rememberCoroutineScope()
 
     // 使用足够大的循环列表将初始值定位在正中，支持顺滑无限循环滚动
@@ -227,13 +248,16 @@ private fun CyclicNumberWheel(
                         indication = null,
                     ) {
                         if (!isCentered) {
-                            scope.launch { listState.animateScrollToItem(index) }
+                            scope.launch {
+                                if (reducedMotion) listState.scrollToItem(index)
+                                else listState.animateScrollToItem(index)
+                            }
                         }
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = value.toString().padStart(2, '0'),
+                    text = (value * displayMultiplier).toString().padStart(2, '0'),
                     color = textColor,
                     fontFamily = DisplayFontFamily,
                     fontSize = 23.sp,

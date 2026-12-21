@@ -324,6 +324,8 @@ class LinenGlassBackdropState(
         internal set
     var hasRecordedContent: Boolean = false
         internal set
+    var sourceVersion: Long = 0L
+        internal set
     var isRecordingSource: Boolean = false
         internal set
     var isPaused: Boolean by mutableStateOf(false)
@@ -346,6 +348,7 @@ class LinenGlassBackdropState(
                 }
             }
             hasRecordedContent = true
+            sourceVersion += 1L
             lastRecordNanos = System.nanoTime()
         } finally {
             isRecordingSource = false
@@ -712,6 +715,8 @@ private class GlassRenderEffectCache {
     private var lastBoxW: Int = -1
     private var lastBoxH: Int = -1
     private var lastInsetPx: Int = -1
+    private var lastRimWidthPx: Float = -1f
+    private var lastRefractPx: Float = -1f
     private var cached: RenderEffect? = null
 
     fun resolve(
@@ -729,6 +734,8 @@ private class GlassRenderEffectCache {
         val qBoxW = if (enableLensRefraction) boxWidthPx.roundToInt() else 0
         val qBoxH = if (enableLensRefraction) boxHeightPx.roundToInt() else 0
         val qInset = if (enableLensRefraction) insetPx.roundToInt() else 0
+        val qRim = if (enableLensRefraction) (rimWidthPx * 4f).roundToInt() / 4f else 0f
+        val qRefract = if (enableLensRefraction) (refractPx * 4f).roundToInt() / 4f else 0f
         val existing = cached
         if (
             existing != null &&
@@ -737,7 +744,9 @@ private class GlassRenderEffectCache {
             lastLensRefraction == enableLensRefraction &&
             lastBoxW == qBoxW &&
             lastBoxH == qBoxH &&
-            lastInsetPx == qInset
+            lastInsetPx == qInset &&
+            lastRimWidthPx == qRim &&
+            lastRefractPx == qRefract
         ) {
             return existing
         }
@@ -757,6 +766,8 @@ private class GlassRenderEffectCache {
         lastBoxW = qBoxW
         lastBoxH = qBoxH
         lastInsetPx = qInset
+        lastRimWidthPx = qRim
+        lastRefractPx = qRefract
         cached = created
         return created
     }

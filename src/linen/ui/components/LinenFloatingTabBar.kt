@@ -434,7 +434,8 @@ fun LinenFloatingTabBar(
     // 精简固定 3 等宽槽位：64dp × 3 = 192dp 内轨 + 左右 4dp = 200dp 外壳，高 52dp（44dp 同心透镜）
     val innerPadDp = 4.dp
     val defaultInnerWidthDp = 64.dp * count
-    val innerWidthDp = barWidth?.let { (it - innerPadDp * 2).coerceAtLeast(168.dp) } ?: defaultInnerWidthDp
+    val minInnerWidthDp = 56.dp * count
+    val innerWidthDp = barWidth?.let { (it - innerPadDp * 2).coerceAtLeast(minInnerWidthDp) } ?: defaultInnerWidthDp
     val outerWidthDp = innerWidthDp + innerPadDp * 2
 
     val innerPadPx = with(density) { innerPadDp.toPx() }
@@ -1064,7 +1065,8 @@ private fun LiquidTabBarContentLayer(
     val count = items.size
     val displayFontFamily = DisplayFontFamily
     val textMeasurer = rememberTextMeasurer()
-    val labelLayouts = remember(items, displayFontFamily) {
+    val density = LocalDensity.current
+    val labelLayouts = remember(items, displayFontFamily, density.density, density.fontScale) {
         val style = TextStyle(
             fontFamily = displayFontFamily,
             fontSize = 9.5.sp,

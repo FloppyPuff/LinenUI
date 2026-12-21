@@ -87,6 +87,17 @@ internal fun buildMonthCalendarDates(yearMonth: YearMonth): List<LocalDate> {
  * - 点击月份标题切换「年 / 月份」快速选择，支持跨年、跨月与一键回到今天；
  * - 与时间滚轮弹窗一致，保持取消 / 确定双按钮与触感反馈。
  */
+/** 纯 JVM 可测的日期可选范围判定。 */
+internal fun isDateInSelectableRange(
+    date: LocalDate,
+    minDate: LocalDate?,
+    maxDate: LocalDate?,
+): Boolean {
+    if (minDate != null && date.isBefore(minDate)) return false
+    if (maxDate != null && date.isAfter(maxDate)) return false
+    return true
+}
+
 @Composable
 fun LinenDatePickerDialog(
     visible: Boolean,
@@ -94,6 +105,8 @@ fun LinenDatePickerDialog(
     initialDate: LocalDate,
     onDismiss: () -> Unit,
     onConfirm: (LocalDate) -> Unit,
+    minDate: LocalDate? = null,
+    maxDate: LocalDate? = null,
 ) {
     val haptics = LocalLinenHaptics.current
     var selectedDate by remember { mutableStateOf(initialDate) }
@@ -139,6 +152,8 @@ fun LinenDatePickerDialog(
             displayedMonth = displayedMonth,
             selectedDate = selectedDate,
             today = today,
+            minDate = minDate,
+            maxDate = maxDate,
             showMonthYearPicker = showMonthYearPicker,
             onToggleMonthYearPicker = {
                 showMonthYearPicker = !showMonthYearPicker
@@ -161,9 +176,13 @@ fun LinenDatePickerDialog(
                 }
             },
             onJumpToday = {
-                selectedDate = today
-                displayedMonth = YearMonth.from(today)
-                showMonthYearPicker = false
+                if (isDateInSelectableRange(today, minDate, maxDate)) {
+                    selectedDate = today
+                    displayedMonth = YearMonth.from(today)
+                    showMonthYearPicker = false
+                } else {
+                    haptics.reject()
+                }
             },
         )
     }
@@ -174,6 +193,8 @@ private fun LinenDatePickerBody(
     displayedMonth: YearMonth,
     selectedDate: LocalDate,
     today: LocalDate,
+    minDate: LocalDate?,
+    maxDate: LocalDate?,
     showMonthYearPicker: Boolean,
     onToggleMonthYearPicker: () -> Unit,
     onShiftMonth: (Long) -> Unit,
@@ -453,6 +474,7 @@ private fun LinenDatePickerBody(
                         Row(modifier = Modifier.fillMaxWidth()) {
                             for (col in 0 until 7) {
                                 val date = gridDates[row * 7 + col]
+                                val enabled = isDateInSelectableRange(date, minDate, maxDate)
                                 CalendarDayCell(
                                     date = date,
                                     inDisplayedMonth = date.year == monthState.year &&
@@ -460,6 +482,7 @@ private fun LinenDatePickerBody(
                                     selected = date == selectedDate,
                                     today = date == today,
                                     weekend = date.dayOfWeek.value >= 6,
+                                    enabled = enabled,
                                     onClick = { onSelectDate(date) },
                                     modifier = Modifier.weight(1f),
                                 )
@@ -506,6 +529,7 @@ private fun CalendarDayCell(
     selected: Boolean,
     today: Boolean,
     weekend: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -529,6 +553,7 @@ private fun CalendarDayCell(
     val textColor by animateLinenColorAsState(
         when {
             selected -> colors.onCobalt
+            !enabled -> colors.tertiary.copy(alpha = 0.28f)
             !inDisplayedMonth -> colors.tertiary.copy(alpha = 0.42f)
             todayInMonth -> colors.cobalt
             weekend -> colors.secondary
@@ -545,7 +570,7 @@ private fun CalendarDayCell(
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .linenPressScale(interaction, pressedScale = 0.90f)
+                .linenPressScale(interaction, pressedScale = 0.90f, enabled = enabled)
                 .background(bg, CalendarDayCellShape)
                 .then(
                     if (border != Color.Transparent) {
@@ -563,6 +588,7 @@ private fun CalendarDayCell(
                     }
                 }
                 .clickable(
+                    enabled = enabled,
                     interactionSource = interaction,
                     indication = null,
                     role = Role.Button,

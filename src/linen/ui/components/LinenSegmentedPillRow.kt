@@ -235,7 +235,6 @@ fun LinenSegmentedPillRow(
                 rightEdge.snapTo(target + 0.5f)
                 pressScale.snapTo(1f)
             } else if (!gestureState.isGestureActive && gestureState.lastAnimatedTarget != selectedIndex) {
-                latestHaptics.segmentTick()
                 settleSelection(selectedIndex, 0f, 0f)
             }
         } else {

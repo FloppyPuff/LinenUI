@@ -87,9 +87,10 @@ class MotionAnchorRegistry {
     internal var freezeUpdatesProvider: () -> Boolean by mutableStateOf({ false })
 
     /**
-     * 按需单层快照抓拍通道：
-     * 仅在用户点击触发转场的 1 帧首帧门控期内指向该唯一锚点，其余 99.9% 帧全屏零离屏 GraphicsLayer、零重录。
+     * 多槽位按需单层快照抓拍队列：
+     * 并发打开/抢占时不同锚点的抓拍请求互不覆盖；其余 99.9% 帧全屏零离屏 GraphicsLayer。
      */
+    private val pendingCaptures = LinkedHashMap<String, GraphicsLayer>()
     internal var captureRequestKey: String? by mutableStateOf(null)
         private set
     internal var captureTargetLayer: GraphicsLayer? = null
@@ -104,25 +105,37 @@ class MotionAnchorRegistry {
     /** 仅在该源卡片同步录制离屏快照期间为真：供卡片跳过底板/描边自绘，避免容器内外重复叠色或嵌套边框 */
     internal var isRecordingSourceContent: Boolean = false
 
-    fun requestSourceCapture(key: String, layer: GraphicsLayer) {
-        captureTargetLayer = layer
+    private fun syncPendingCaptureHead() {
+        val first = pendingCaptures.entries.firstOrNull()
+        captureRequestKey = first?.key
+        captureTargetLayer = first?.value
         captureCompleted = false
-        captureRequestKey = key
-        isCapturingSource = true
+        isCapturingSource = first != null
     }
 
-    internal fun markSourceCaptureCompleted() {
-        captureCompleted = true
-        isCapturingSource = false
+    fun requestSourceCapture(key: String, layer: GraphicsLayer) {
+        pendingCaptures[key] = layer
+        syncPendingCaptureHead()
+    }
+
+    internal fun pendingCaptureLayerFor(key: String): GraphicsLayer? = pendingCaptures[key]
+
+    internal fun markSourceCaptureCompleted(key: String? = captureRequestKey) {
+        if (key != null) {
+            pendingCaptures.remove(key)
+        } else {
+            pendingCaptures.clear()
+        }
+        syncPendingCaptureHead()
     }
 
     fun clearSourceCapture(key: String? = null) {
-        if (key == null || captureRequestKey == key) {
-            captureRequestKey = null
-            captureTargetLayer = null
-            captureCompleted = false
-            isCapturingSource = false
+        if (key == null) {
+            pendingCaptures.clear()
+        } else {
+            pendingCaptures.remove(key)
         }
+        syncPendingCaptureHead()
     }
 
     fun bindHiddenKeyProvider(provider: () -> String?) {
@@ -627,9 +640,10 @@ private class MotionAnchorNode(
         }
         // 抓拍优先于 sourceAlpha 裁剪：深链直达后卡片锚点可能处于源槽隐藏状态，
         // 收起前仍需录制其完整内容作为来源快照，保证返回动画与常规转场一致。
-        if (captureSnapshot && registry.captureRequestKey == key && !registry.captureCompleted) {
-            val layer = registry.captureTargetLayer
-            if (layer != null && !layer.isReleased) {
+        val pendingLayer = if (captureSnapshot) registry.pendingCaptureLayerFor(key) else null
+        if (pendingLayer != null) {
+            val layer = pendingLayer
+            if (!layer.isReleased) {
                 layer.alpha = 1f
                 registry.isRecordingSourceContent = true
                 try {
@@ -639,7 +653,7 @@ private class MotionAnchorNode(
                 } finally {
                     registry.isRecordingSourceContent = false
                 }
-                registry.markSourceCaptureCompleted()
+                registry.markSourceCaptureCompleted(key)
                 drawLayer(layer)
                 return
             }

@@ -1,6 +1,7 @@
 package linen.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,25 +54,27 @@ internal fun Modifier.linenContextGlassSurface(
     val blurEnabled = LocalGlassBlurEnabled.current
     val hasBackdrop = backdrop != null && blurEnabled
 
-    val vibrancyFilter = vibrancyColorFilter(isDark = isDark)
-    val fillBrush = if (isDark) {
-        val topAlpha = if (hasBackdrop) 0.42f else 0.96f
-        val bottomAlpha = if (hasBackdrop) 0.50f else 0.96f
-        Brush.verticalGradient(
-            listOf(
-                colors.elevatedIslandTop.copy(alpha = topAlpha),
-                colors.card.copy(alpha = bottomAlpha),
-            ),
-        )
-    } else {
-        val topAlpha = if (hasBackdrop) 0.48f else 0.98f
-        val bottomAlpha = if (hasBackdrop) 0.42f else 0.98f
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFFFFFFFF).copy(alpha = topAlpha),
-                colors.card.copy(alpha = bottomAlpha),
-            ),
-        )
+    val vibrancyFilter = remember(isDark) { vibrancyColorFilter(isDark = isDark) }
+    val fillBrush = remember(isDark, hasBackdrop, colors.elevatedIslandTop, colors.card) {
+        if (isDark) {
+            val topAlpha = if (hasBackdrop) 0.42f else 0.96f
+            val bottomAlpha = if (hasBackdrop) 0.50f else 0.96f
+            Brush.verticalGradient(
+                listOf(
+                    colors.elevatedIslandTop.copy(alpha = topAlpha),
+                    colors.card.copy(alpha = bottomAlpha),
+                ),
+            )
+        } else {
+            val topAlpha = if (hasBackdrop) 0.48f else 0.98f
+            val bottomAlpha = if (hasBackdrop) 0.42f else 0.98f
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xFFFFFFFF).copy(alpha = topAlpha),
+                    colors.card.copy(alpha = bottomAlpha),
+                ),
+            )
+        }
     }
     val sheenEnd = Color.Transparent
     val sheenStart = if (isDark) {

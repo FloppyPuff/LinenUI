@@ -77,6 +77,7 @@ fun rememberEffectiveMotionSpeed(): MotionSpeedPreset = LocalMotionSpeedPreset.c
 object ContainerMotionTokens {
 
     /** 系统移除动画降级轻量淡入淡出时长（ms） */
+    /** 全屏容器无障碍纯淡入淡出时长（刻意快于通用微组件 150ms，保持切页利落） */
     const val REDUCED_MOTION_FADE_MS = 120
 
     /** 收起弹簧尾帧阈值：收细至 0.003 完整保留最后 5% 落回源槽位的柔和减速尾段 */

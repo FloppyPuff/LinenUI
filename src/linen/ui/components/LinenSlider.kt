@@ -171,7 +171,12 @@ fun LinenSliderRow(
 
     val isDark = colors.isDark
     val trackBg = colors.sliderTrackBg
-    val activeColors = listOf(colors.sliderActiveStart, colors.sliderActiveEnd)
+    val activeColors = remember(colors.sliderActiveStart, colors.sliderActiveEnd) {
+        listOf(colors.sliderActiveStart, colors.sliderActiveEnd)
+    }
+    val activeBrush = remember(activeColors) {
+        Brush.horizontalGradient(colors = activeColors)
+    }
     val density = LocalDensity.current
     var sliderWidthPx by remember { mutableIntStateOf(0) }
 
@@ -402,11 +407,7 @@ fun LinenSliderRow(
                 val activeWidth = (thumbCenterX - trackLeft).coerceAtLeast(0f)
                 if (activeWidth > 0.5f) {
                     drawRoundRect(
-                        brush = Brush.horizontalGradient(
-                            colors = activeColors,
-                            startX = trackLeft,
-                            endX = (trackLeft + activeWidth).coerceAtLeast(trackLeft + 1f),
-                        ),
+                        brush = activeBrush,
                         topLeft = Offset(trackLeft, trackTop),
                         size = Size(activeWidth, trackHeight),
                         cornerRadius = corner,
