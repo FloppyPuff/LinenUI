@@ -271,14 +271,14 @@ class MotionConcurrencyPolicyTest {
         val state = ScrollState(0)
 
         // 无注册容器 / 无活跃容器：不得开启会话或守卫
-        assertNull(targets.beginSession(1, "course:a", 120f))
+        assertNull(targets.beginSession(1, "item:a", 120f))
         targets.register(1, Any(), state) { false }
-        assertNull(targets.beginSession(1, "course:a", 120f))
+        assertNull(targets.beginSession(1, "item:a", 120f))
         assertFalse(targets.isProgrammaticScroll(1))
 
         // 唯一活跃容器：会话固定 start/target，守卫按 Tab 隔离
         targets.register(1, Any(), state) { true }
-        val session = targets.beginSession(1, "course:a", 120f)
+        val session = targets.beginSession(1, "item:a", 120f)
         assertNotNull(session)
         assertEquals(0, session!!.startValue)
         assertEquals(120, session.targetValue)
@@ -287,7 +287,7 @@ class MotionConcurrencyPolicyTest {
         assertFalse(targets.isProgrammaticScroll(0))
 
         // 重叠会话（抢占后新会话立即开启）：深度计数，旧会话延迟释放不得误清新守卫
-        val second = targets.beginSession(1, "course:b", 80f)
+        val second = targets.beginSession(1, "item:b", 80f)
         assertNotNull(second)
         targets.endSession(1)
         assertTrue(targets.isProgrammaticScroll(1))
@@ -296,7 +296,7 @@ class MotionConcurrencyPolicyTest {
 
         // 多活跃容器（离屏预加载页误判）：宁可放弃也绝不误滚
         targets.register(1, Any(), ScrollState(0)) { true }
-        assertNull(targets.beginSession(1, "course:a", 50f))
+        assertNull(targets.beginSession(1, "item:a", 50f))
         assertFalse(targets.isProgrammaticScroll(1))
 
         // 基准偏移同步
@@ -312,12 +312,12 @@ class MotionConcurrencyPolicyTest {
             val hiddenKey: String?,
             val depth: Float,
         )
-        val aClosing = FakeSession("A", closing = true, hiddenKey = "course:week:1", depth = 0.72f)
-        val bOpening = FakeSession("B", closing = false, hiddenKey = "course:today:2", depth = 0.38f)
+        val aClosing = FakeSession("A", closing = true, hiddenKey = "item:week:1", depth = 0.72f)
+        val bOpening = FakeSession("B", closing = false, hiddenKey = "item:today:2", depth = 0.38f)
         val sessions = listOf(aClosing, bOpening)
 
         assertEquals(
-            setOf("course:week:1", "course:today:2"),
+            setOf("item:week:1", "item:today:2"),
             ContainerSessionPolicy.hiddenAnchorKeys(sessions) { it.hiddenKey },
         )
         assertEquals(0.72f, ContainerSessionPolicy.maxDepthProgress(sessions) { it.depth }, 0.0001f)
@@ -368,15 +368,43 @@ class MotionConcurrencyPolicyTest {
     @Test
     fun `motion anchor registry hides all active session keys and exposes zero source alpha`() {
         val registry = MotionAnchorRegistry()
-        registry.bindHiddenKeysProvider { setOf("course:a", "setting:b") }
-        assertTrue(registry.isHidden("course:a"))
+        registry.bindHiddenKeysProvider { setOf("item:a", "setting:b") }
+        assertTrue(registry.isHidden("item:a"))
         assertTrue(registry.isHidden("setting:b"))
-        assertFalse(registry.isHidden("course:c"))
-        assertEquals(0f, registry.sourceAlpha("course:a"), 0.0001f)
+        assertFalse(registry.isHidden("item:c"))
+        assertEquals(0f, registry.sourceAlpha("item:a"), 0.0001f)
         assertEquals(0f, registry.sourceAlpha("setting:b"), 0.0001f)
-        assertEquals(1f, registry.sourceAlpha("course:c"), 0.0001f)
-        registry.bindSourceAlphaProvider { key -> if (key == "course:c") 0.25f else 1f }
-        assertEquals(0.25f, registry.sourceAlpha("course:c"), 0.0001f)
+        assertEquals(1f, registry.sourceAlpha("item:c"), 0.0001f)
+        registry.bindSourceAlphaProvider { key -> if (key == "item:c") 0.25f else 1f }
+        assertEquals(0.25f, registry.sourceAlpha("item:c"), 0.0001f)
+    }
+
+    @Test
+    fun `non-finite scroll deltas and pager offsets are handled safely without overflow`() {
+        assertEquals(
+            1200,
+            MotionConcurrencyPolicy.clampSilentScrollTarget(before = 500, deltaPx = Float.POSITIVE_INFINITY, maxValue = 1200),
+        )
+        assertEquals(
+            0,
+            MotionConcurrencyPolicy.clampSilentScrollTarget(before = 500, deltaPx = Float.NEGATIVE_INFINITY, maxValue = 1200),
+        )
+        assertTrue(MotionConcurrencyPolicy.shouldTreatPagerAsMoving(0, 0, Float.NaN))
+        assertTrue(MotionConcurrencyPolicy.shouldDismissForTabChange(0, 0, 0, Float.NaN))
+    }
+
+    @Test
+    fun `owned registry unbind does not clobber newer controller binding`() {
+        val registry = MotionAnchorRegistry()
+        val oldOwner = Any()
+        val newOwner = Any()
+        registry.bindHiddenKeysProvider(provider = { setOf("item:old") }, owner = oldOwner)
+        registry.bindHiddenKeysProvider(provider = { setOf("item:new") }, owner = newOwner)
+        registry.unbindHiddenKeysProvider(owner = oldOwner)
+        assertTrue(registry.isHidden("item:new"))
+        assertFalse(registry.isHidden("item:old"))
+        registry.unbindHiddenKeysProvider(owner = newOwner)
+        assertFalse(registry.isHidden("item:new"))
     }
 
     private class FakeLayoutCoordinates(var bounds: Rect) : LayoutCoordinates {

@@ -57,6 +57,9 @@ class TabPagerProgressMappingTest {
     fun `degenerate page count and NaN are safe`() {
         assertEquals(0 to 0f, mapContinuousProgressToPager(1.3f, pageCount = 1))
         assertEquals(0 to 0f, mapContinuousProgressToPager(1.3f, pageCount = 0))
+        assertEquals(0 to 0f, mapContinuousProgressToPager(1.3f, pageCount = -2))
         assertEquals(0 to 0f, mapContinuousProgressToPager(Float.NaN, pageCount = 3))
+        assertEquals(2 to 0f, mapContinuousProgressToPager(Float.POSITIVE_INFINITY, pageCount = 3))
+        assertEquals(0 to 0f, mapContinuousProgressToPager(Float.NEGATIVE_INFINITY, pageCount = 3))
     }
 }

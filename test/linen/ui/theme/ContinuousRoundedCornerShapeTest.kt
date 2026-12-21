@@ -4,6 +4,8 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
@@ -417,6 +419,17 @@ class ContinuousRoundedCornerShapeTest {
         } finally {
             pool.shutdownNow()
         }
+    }
+
+    @Test
+    fun `non-finite sizes return safe rectangle outline without poisoning cache`() {
+        val shape = ContinuousRoundedCornerShape(16.dp)
+        val nanOutline = shape.createOutline(Size(Float.NaN, 100f), LayoutDirection.Ltr, density1x)
+        val infOutline = shape.createOutline(Size(Float.POSITIVE_INFINITY, 100f), LayoutDirection.Ltr, density1x)
+        assertTrue(nanOutline is Outline.Rectangle)
+        assertTrue(infOutline is Outline.Rectangle)
+        assertEquals(Rect(0f, 0f, 0f, 100f), (nanOutline as Outline.Rectangle).rect)
+        assertEquals(Rect(0f, 0f, 0f, 100f), (infOutline as Outline.Rectangle).rect)
     }
 
     private val density1x = androidx.compose.ui.unit.Density(1f)

@@ -56,6 +56,7 @@ import linen.ui.motion.MotionAnchorRegistry
 import linen.ui.motion.MotionSilentScrollTargets
 import linen.ui.motion.depthBackgroundTransition
 import linen.ui.motion.rememberContainerTransformController
+import linen.ui.navigation.mapContinuousProgressToPager
 import linen.ui.theme.LinenCobaltTheme
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LinenColorScheme
@@ -196,6 +197,10 @@ fun GalleryApp() {
                                 selectedIndex = pagerState.currentPage,
                                 onSelect = { index ->
                                     scope.launch { pagerState.animateScrollToPage(index) }
+                                },
+                                onDragProgressChanged = { progress ->
+                                    val (targetPage, offset) = mapContinuousProgressToPager(progress, pageCount = 3)
+                                    scope.launch { pagerState.requestScrollToPage(targetPage, offset) }
                                 },
                                 swipePositionProvider = {
                                     pagerState.currentPage + pagerState.currentPageOffsetFraction

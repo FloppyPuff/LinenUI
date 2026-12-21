@@ -10,11 +10,11 @@
 
 ### 1.1 三套主题 × 明暗 = 6 套色票
 - **`LinenColorScheme.SOFT_BENTO`（雾紫，默认）**
-  - 浅色：冷雾灰画布 `#F5F5F9` → 无硬框纯白浮卡 `#FFFFFF`（冷调弥散投影）→ 曜石黑核心锚点 `#141418` → 薰衣草紫雾 `#8466FF` 点缀。
-  - 深色：冷夜幕炭灰画布 `#111118`（非纯黑）→ 无硬框暗浮卡 `#1A1A24`（`0.5dp` 顶部极淡高光）→ 防眩光珍珠白核心锚点 `#EAEAF2 → #DCDCE6` + `#121216` 深字 → 暗底柔雾紫 `#9B82FF`。
+  - 浅色：冷雾灰画布 `#F5F5F9` → 无硬框纯白浮卡 `#FFFFFF`（冷调弥散投影）→ 曜石黑核心锚点 `#141418` → 薰衣草紫 `#6B4EFF` 点缀（WCAG AA `onCobalt` ≥ 4.5:1）。
+  - 深色：冷夜幕炭灰画布 `#111118`（非纯黑）→ 无硬框暗浮卡 `#1A1A24`（`0.5dp` 顶部极淡高光）→ 防眩光珍珠白核心锚点 `#EAEAF2 → #DCDCE6` + `#121216` 深字 → 暗底柔雾紫 `#B8A4FF`。
 - **`LinenColorScheme.PURE_MONO`（黑白）**
   - 浅色：纯白画布 `#FFFFFF` → 无阴影浅灰卡 `#F6F6F8`（`lightCardHasShadow = false`）→ 顶栏浮岛 `#F2F2F6` → 曜石黑核心锚点 `#111113` → 瑞士钴蓝 `#2563EB` 点缀。
-  - 深色：纯中性炭灰 `#161618` → 无硬框卡片 `#202024` → 防眩光珍珠白锚点 `#F0F0F3 → #E2E2E6` → `#5B9BFF` 钴蓝点缀。
+  - 深色：纯中性炭灰 `#161618` → 无硬框卡片 `#202024` → 防眩光珍珠白锚点 `#F0F0F3 → #E2E2E6` → `#7AAEFF` 钴蓝点缀。
 - **`LinenColorScheme.CHRISTMAS`（圣诞）**
   - 浅色：暖羊皮纸画布 `#F7F4EE` → 温暖雪白浮卡 → 圣诞绯红 `#C03A4B` 与松绿点缀。
   - 深色：深冬冷松夜幕 `#0F1412` → 暗松浮卡 → 柔和亮莓红 `#EA7180` 点缀。
@@ -63,7 +63,9 @@
 - `confirm()`：成功完成反馈（保存成功、导入完成）
 - `reject()`：校验失败 / 越界拦截 / 危险操作拒绝
 - `menuOpen()`：长按上下文菜单弹出确认级 Pop 触感
-- `hoverTick()`：一指扫选菜单项时的极轻线性马达刻度触感
+- `hoverTick()`：一指扫选菜单项时的极轻线性马达刻度触感（缓存 `PRIMITIVE_LOW_TICK@0.40f`，严格轻于 `TICK@0.62f`）
+- **冷却防连震（`HapticCooldownPolicy`）**：每类语义触感独立最小间隔（`HOVER_TICK 22ms` / `TICK 28ms` / `SEGMENT 35ms` / `CLICK 40ms` / `CONFIRM|REJECT|MENU_OPEN 90ms`），互不阻塞且彻底杜绝快速滑扫糊震。
+- **全版本兼容**：`AndroidManifest.xml` 预声明 `VIBRATE` 权限；API 29 补齐 `EFFECT_DOUBLE_CLICK` / `EFFECT_HEAVY_CLICK`；API 33+ 交由 `VibrationAttributes.USAGE_TOUCH` 原生管控系统触摸振动开关。
 
 ---
 

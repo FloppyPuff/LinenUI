@@ -1,6 +1,6 @@
 # LinenUI — Soft Airy Bento UI / 实时玻璃 / 触感 / 无缝物理动效源码套件
 
-> 从 Cadence (`app.cadence.android`, v1.13.6) 完整抽离的纯净 Jetpack Compose 模板套件（Template Kit）：**零业务耦合、零 `material-icons-extended` 依赖、自带 18 份纯 JVM 物理/玻璃/动效回归单测、开箱即用**。
+> 从 Cadence (`app.cadence.android`, v1.13.6) 完整抽离并深度打磨的纯净 Jetpack Compose 模板套件（Template Kit）：**零业务耦合、零 `material-icons-extended` 依赖、全 6 套色票 WCAG AA 对比度达标、内置冷却防连震触感引擎、自带 20 套纯 JVM 回归单测、附带 `:gallery` 演示模块、开箱即用**。
 
 ---
 
@@ -112,7 +112,7 @@ LinenCobaltTheme(
 $env:JAVA_HOME = 'D:\Software\Common\AS\jbr'
 $gradle = "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.8.1-bin\a2l6ltp3k1vth6lwipzm5p2jp\gradle-9.8.1\bin\gradle.bat"
 
-# 1. 跑全部 18 套纯 JVM 单测（152 个用例）
+# 1. 跑全部 20 套纯 JVM 单测
 & $gradle testDebugUnitTest
 
 # 2. 构建 Gallery 演示 App

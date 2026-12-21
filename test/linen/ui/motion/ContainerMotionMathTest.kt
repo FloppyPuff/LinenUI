@@ -373,14 +373,14 @@ class ContainerMotionMathTest {
         val viewport = Size(1080f, 2400f)
         val gridViewport = Rect(0f, 260f, 1080f, 2320f)
         val floatingBarTopPx = 2120f
-        val bottomCourseKey = SharedMotionKeys.item("week_13", id = 99L, slot = "5:8")
+        val bottomItemKey = SharedMotionKeys.item("week_13", id = 99L, slot = "5:8")
 
         // Register stationary bottom floating bar top
         registry.updateBottomOccludingTopPx(floatingBarTopPx)
 
         // Course card spans y=1900..2260 (partially behind the floating tab bar at y=2120)
         registry.registerOrUpdate(
-            key = bottomCourseKey,
+            key = bottomItemKey,
             boundsInRoot = Rect(740f, 1900f, 890f, 2260f),
             cornerRadiusDp = 12f,
             surfaceColor = Color.White,
@@ -390,7 +390,7 @@ class ContainerMotionMathTest {
             respectBottomOccludingBar = true,
         )
 
-        val clipped = registry.resolveValidBounds(bottomCourseKey, viewport)
+        val clipped = registry.resolveValidBounds(bottomItemKey, viewport)
         assertNotNull(clipped)
         assertEquals(1900f, clipped!!.top, 0.01f)
         assertEquals(floatingBarTopPx, clipped.bottom, 0.01f)
@@ -399,12 +399,12 @@ class ContainerMotionMathTest {
         registry.bindFreezeUpdatesProvider { true }
         registry.updateBottomOccludingTopPx(2060f)
         assertEquals(floatingBarTopPx, registry.getBottomOccludingTopPx()!!, 0.01f)
-        assertEquals(floatingBarTopPx, registry.resolveValidBounds(bottomCourseKey, viewport)!!.bottom, 0.01f)
+        assertEquals(floatingBarTopPx, registry.resolveValidBounds(bottomItemKey, viewport)!!.bottom, 0.01f)
 
         // Card completely hidden below floating bar -> returns null for safe shrink-fade fallback
         registry.bindFreezeUpdatesProvider { false }
         registry.registerOrUpdate(
-            key = bottomCourseKey,
+            key = bottomItemKey,
             boundsInRoot = Rect(740f, 2115f, 890f, 2340f),
             cornerRadiusDp = 12f,
             surfaceColor = Color.White,
@@ -413,7 +413,7 @@ class ContainerMotionMathTest {
             viewportClipRect = gridViewport,
             respectBottomOccludingBar = true,
         )
-        assertNull(registry.resolveValidBounds(bottomCourseKey, viewport))
+        assertNull(registry.resolveValidBounds(bottomItemKey, viewport))
     }
 
     @Test
@@ -1077,34 +1077,34 @@ class ContainerMotionMathTest {
     fun `MotionAnchorRegistry freezes bounds during depth scale and honors dual-layer priority`() {
         val registry = MotionAnchorRegistry()
         val viewport = Size(1080f, 2400f)
-        val courseKey = SharedMotionKeys.item("week_13", id = 7L, slot = "1:1")
+        val itemKey = SharedMotionKeys.item("week_13", id = 7L, slot = "1:1")
         val addKey = SharedMotionKeys.createAction("week_topbar_add")
         val stationaryRect = Rect(120f, 300f, 260f, 520f)
         val scaledDepthRect = Rect(145f, 340f, 278f, 549f)
 
         // Register stationary resting bounds
-        registry.registerOrUpdate(courseKey, stationaryRect, 12f, Color.White, Color.Blue, null)
-        assertEquals(stationaryRect, registry.resolveValidBounds(courseKey, viewport))
+        registry.registerOrUpdate(itemKey, stationaryRect, 12f, Color.White, Color.Blue, null)
+        assertEquals(stationaryRect, registry.resolveValidBounds(itemKey, viewport))
 
         // Freeze updates during 0.95x depth scale -> shifted bounds must NOT overwrite resting slot
         var frozen = true
         registry.bindFreezeUpdatesProvider { frozen }
-        registry.registerOrUpdate(courseKey, scaledDepthRect, 12f, Color.White, Color.Blue, null)
-        assertEquals(stationaryRect, registry.resolveValidBounds(courseKey, viewport))
+        registry.registerOrUpdate(itemKey, scaledDepthRect, 12f, Color.White, Color.Blue, null)
+        assertEquals(stationaryRect, registry.resolveValidBounds(itemKey, viewport))
 
         // Dual-layer hidden priority: Z=2 editor takes precedence, restoring Z=1 detail anchor upon editor dismiss
-        var primaryHidden: String? = courseKey
+        var primaryHidden: String? = itemKey
         var editorHidden: String? = addKey
         registry.bindHiddenKeyProvider { editorHidden ?: primaryHidden }
         assertTrue(registry.isHidden(addKey))
-        assertTrue(!registry.isHidden(courseKey))
+        assertTrue(!registry.isHidden(itemKey))
 
         editorHidden = null
-        assertTrue(registry.isHidden(courseKey))
+        assertTrue(registry.isHidden(itemKey))
 
         // Deleting course while frozen still unregisters anchor so closing degrades safely
-        registry.unregister(courseKey)
-        assertNull(registry.resolveValidBounds(courseKey, viewport))
+        registry.unregister(itemKey)
+        assertNull(registry.resolveValidBounds(itemKey, viewport))
         frozen = false
     }
 
@@ -1612,6 +1612,18 @@ class ContainerMotionMathTest {
         assertTrue(ContainerMotionTokens.computeLightFlightShadowAlpha(1f, 0.25f) > 0f)
         assertEquals(0.06f, ContainerMotionTokens.computeLightFlightRimAlpha(1f, 0.25f), 0.001f)
         assertEquals(0.025f, ContainerMotionTokens.computeLightFlightShadowAlpha(1f, 0.25f), 0.001f)
+    }
+
+    @Test
+    fun `predictive back rect returns exact fullscreen at zero progress regardless of vertical delta`() {
+        val rect = ContainerMotionTokens.computePredictiveBackRect(
+            progress = 0f,
+            swipeEdge = 0,
+            touchYDeltaPx = 240f,
+            rootWidthPx = 1080f,
+            rootHeightPx = 2400f,
+        )
+        assertEquals(Rect(0f, 0f, 1080f, 2400f), rect)
     }
 
     @Test

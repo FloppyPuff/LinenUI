@@ -53,6 +53,7 @@ import linen.ui.components.LinenPill
 import linen.ui.components.LinenPillTone
 import linen.ui.components.LinenPrimaryButton
 import linen.ui.components.LinenPrimaryButtonStyle
+import linen.ui.components.LinenPrimaryButtonTone
 import linen.ui.components.LinenRuledSectionHead
 import linen.ui.components.LinenSecondaryButton
 import linen.ui.components.LinenSecondaryTopBar
@@ -109,7 +110,7 @@ internal fun ShowcaseTab(
             .padding(
                 start = 16.dp,
                 end = 16.dp,
-                top = topPadding + 40.dp,
+                top = topPadding + 14.dp,
                 bottom = 16.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -354,7 +355,7 @@ internal fun ComponentsTab(
             .padding(
                 start = 16.dp,
                 end = 16.dp,
-                top = topPadding + 40.dp,
+                top = topPadding + 14.dp,
                 bottom = 16.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -376,9 +377,10 @@ internal fun ComponentsTab(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     LinenPrimaryButton(
-                        text = "紧凑胶囊",
+                        text = "强调主按钮",
                         style = LinenPrimaryButtonStyle.PILL,
-                        onClick = { onShowToast("点击了 Primary Pill", false) },
+                        tone = LinenPrimaryButtonTone.ACCENT,
+                        onClick = { onShowToast("点击了 Primary ACCENT", false) },
                         modifier = Modifier.weight(1f),
                     )
                     LinenPrimaryButton(
@@ -537,7 +539,7 @@ internal fun ThemeTab(
             .padding(
                 start = 16.dp,
                 end = 16.dp,
-                top = topPadding + 40.dp,
+                top = topPadding + 14.dp,
                 bottom = 16.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
