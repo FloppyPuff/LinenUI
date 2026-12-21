@@ -23,7 +23,7 @@
 ### 1.2 双展示可变字体与连续圆角（Squircle）
 - **数字与标题字体**：`DisplayFontFamily` 通过 `LinenDisplayFont` 在 **`SPACE_GROTESK`（默认）** 与 **`GOOGLE_SANS_FLEX`** 间全局切换（自动配置 `FontVariation.weight(400..700)` 与 `tnum` 等宽数字）；中文正文回退 `LinenUiFont`，HEX/路径使用 `LinenMonoFont`。
 - **全站连续圆角**：`ContinuousRoundedCornerShape` 提供 iOS 级平滑曲率过渡（带线程安全 LRU `ContinuousOutlineCache`），`LinenCobaltTheme` 自动注入 `LinenMaterialShapes` 兜底原生 Material3 组件；阴影轮廓通过 `shape.shadowCompatibleShape()` 防非凸路径异常。
-- **零图标库依赖**：内置 47 枚统一描边线性图标 `LinenLineIcons` 与底部导航微表情图标 `LinenNavIcons`，无需引入 `material-icons-extended`。
+- **零图标库依赖**：内置 57 枚统一描边线性图标 `LinenLineIcons` 与底部导航微表情图标 `LinenNavIcons`，无需引入 `material-icons-extended`。
 
 ---
 
@@ -50,7 +50,7 @@
 | **次级按钮** (`LinenSecondaryButton`) | 高 `44.dp`，`CircleShape` | 自动感知 `LocalOnCardSurface`：页面画布走 `SECONDARY`，纯白卡片/弹窗内切换 `CARD_SECONDARY` 防融白 |
 | **卡片内三阶操作胶囊** (`LinenCardActionButton`) | 高 `38.dp`，`CircleShape`，水平内边距 `16.dp` | 无硬框：`NEUTRAL`、`ACCENT`、`DANGER`（深色提亮玫瑰红胶囊保证可读性） |
 | **精简悬浮玻璃底栏** (`LinenFloatingTabBar`) | `52.dp` 外壳 + `4.dp` 内边距 + `44.dp` 同心滑块 | 仅选中项显示图标与标签、未选中仅图标；支持跟手弹性拖拽、`VelocityTracker` 续飞、通过 `TabPagerProgressMapping` + `TapSwitchDriveGate` 与 `HorizontalPager` 实时同步；AA 对比度 `>= 4.5` 由单测守护 |
-| **通用表单与选择器** | `LinenSegmentedPillRow`、`LinenSlider`、`LinenDatePickerDialog`、`LinenWheelTimePickerDialog`、`LinenModalBottomSheet`、`LinenModalDialog`、`LinenToastOverlay` | 统一连续圆角、景深背板与触感联动 |
+| **通用表单与选择器** | `LinenTextField`、`LinenSearchBar`、`LinenChip`/`LinenFilterChipRow`、`LinenCheckbox`/`LinenRadioRow`、`LinenLinearProgress`/`LinenCircularIndicator`、`LinenSkeleton`/`linenShimmer`、`LinenEmptyState`/`LinenErrorState`、`LinenBadgeDot`/`LinenCountBadge`、`LinenSegmentedPillRow`、`LinenSlider`、`LinenDatePickerDialog`、`LinenWheelTimePickerDialog`、`LinenModalBottomSheet`、`LinenModalDialog`、`LinenToastOverlay` | 统一连续圆角、景深背板、无障碍语义与触感联动（详表见 [COMPONENTS.md](./COMPONENTS.md)） |
 
 ---
 

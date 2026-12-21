@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,27 +42,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import linen.ui.components.JellyTouchSpec
 import linen.ui.components.LinenBackButton
+import linen.ui.components.LinenBadgeDot
 import linen.ui.components.LinenBottomDockContentSpacer
 import linen.ui.components.LinenCardActionButton
 import linen.ui.components.LinenCardActionTone
+import linen.ui.components.LinenCheckboxRow
+import linen.ui.components.LinenCircularIndicator
 import linen.ui.components.LinenCompactTonalButton
+import linen.ui.components.LinenCountBadge
+import linen.ui.components.LinenEmptyState
+import linen.ui.components.LinenErrorState
+import linen.ui.components.LinenFilterChipRow
 import linen.ui.components.LinenFormCaption
 import linen.ui.components.LinenGroupedCard
 import linen.ui.components.LinenLineIcons
+import linen.ui.components.LinenLinearProgress
 import linen.ui.components.LinenListRow
 import linen.ui.components.LinenPill
 import linen.ui.components.LinenPillTone
 import linen.ui.components.LinenPrimaryButton
 import linen.ui.components.LinenPrimaryButtonStyle
 import linen.ui.components.LinenPrimaryButtonTone
+import linen.ui.components.LinenRadioRow
 import linen.ui.components.LinenRuledSectionHead
+import linen.ui.components.LinenSearchBar
 import linen.ui.components.LinenSecondaryButton
 import linen.ui.components.LinenSecondaryTopBar
 import linen.ui.components.LinenSegmentedPillRow
+import linen.ui.components.LinenSkeletonCard
 import linen.ui.components.LinenSliderRow
 import linen.ui.components.LinenStatusBadge
 import linen.ui.components.LinenStatusBadgeTone
 import linen.ui.components.LinenSwitchRow
+import linen.ui.components.LinenTextField
 import linen.ui.components.LinenTopBarTonalButton
 import linen.ui.components.jellySurfaceTransform
 import linen.ui.components.jellyTouchInput
@@ -345,6 +358,13 @@ internal fun ComponentsTab(
     val haptics = LocalLinenHaptics.current
     var segIndex by remember { mutableIntStateOf(0) }
     var sliderValue by remember { mutableFloatStateOf(0.65f) }
+    var searchQuery by remember { mutableStateOf("") }
+    var textValue by remember { mutableStateOf("") }
+    var passwordValue by remember { mutableStateOf("") }
+    var selectedChips by remember { mutableStateOf(setOf(0, 2)) }
+    var checkA by remember { mutableStateOf(true) }
+    var checkB by remember { mutableStateOf(false) }
+    var radioIdx by remember { mutableIntStateOf(0) }
     val jellyState = rememberJellyTouchState()
 
     Column(
@@ -478,6 +498,129 @@ internal fun ComponentsTab(
                 color = colors.cobalt,
             )
         }
+
+        LinenRuledSectionHead(title = "输入、搜索与过滤芯片")
+        LinenSearchBar(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            placeholder = "搜索组件或规范…",
+            onSearch = { onShowToast("搜索：$it", false) },
+        )
+        LinenGroupedCard {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LinenTextField(
+                    value = textValue,
+                    onValueChange = { textValue = it },
+                    label = "用户名",
+                    placeholder = "请输入昵称（最多 20 字）",
+                    leadingIcon = LinenLineIcons.Person,
+                    maxLength = 20,
+                    errorText = if (textValue.contains(" ")) "不支持包含空格" else null,
+                    helperText = "自动平滑聚焦描边与字数统计",
+                )
+                LinenTextField(
+                    value = passwordValue,
+                    onValueChange = { passwordValue = it },
+                    label = "访问密钥",
+                    placeholder = "点击右侧眼睛切换显隐",
+                    leadingIcon = LinenLineIcons.Lock,
+                    isPassword = true,
+                )
+                LinenFilterChipRow(
+                    options = listOf("全部", "玻璃", "动效", "无障碍", "触感"),
+                    selectedIndices = selectedChips,
+                    onToggle = { idx ->
+                        selectedChips = if (idx in selectedChips) selectedChips - idx else selectedChips + idx
+                    },
+                )
+            }
+        }
+
+        LinenRuledSectionHead(title = "选择控件与角标气泡")
+        LinenGroupedCard {
+            LinenCheckboxRow(
+                label = "启用实时兄弟玻璃",
+                subtitle = "API 31+",
+                checked = checkA,
+                onCheckedChange = { checkA = it },
+            )
+            HorizontalDivider(thickness = 0.5.dp, color = colors.cardDivider, modifier = Modifier.padding(horizontal = 16.dp))
+            LinenCheckboxRow(
+                label = "启用预测性返回动效",
+                subtitle = "API 34+",
+                checked = checkB,
+                onCheckedChange = { checkB = it },
+            )
+            HorizontalDivider(thickness = 0.5.dp, color = colors.cardDivider, modifier = Modifier.padding(horizontal = 16.dp))
+            LinenRadioRow(
+                label = "标准密度",
+                selected = radioIdx == 0,
+                onClick = { radioIdx = 0 },
+                trailingText = "默认",
+            )
+            HorizontalDivider(thickness = 0.5.dp, color = colors.cardDivider, modifier = Modifier.padding(horizontal = 16.dp))
+            LinenRadioRow(
+                label = "紧凑密度",
+                selected = radioIdx == 1,
+                onClick = { radioIdx = 1 },
+            )
+            HorizontalDivider(thickness = 0.5.dp, color = colors.cardDivider, modifier = Modifier.padding(horizontal = 16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "角标预览",
+                    style = LinenCobaltTypography.rowLabel,
+                    color = colors.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                LinenBadgeDot()
+                LinenCountBadge(count = 7)
+                LinenCountBadge(count = 128, containerColor = colors.cobalt, contentColor = colors.onCobalt)
+            }
+        }
+
+        LinenRuledSectionHead(title = "进度指示与微光骨架屏")
+        LinenGroupedCard {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LinenLinearProgress(progress = sliderValue)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    LinenLinearProgress(progress = null, modifier = Modifier.weight(1f))
+                    LinenCircularIndicator(size = 20.dp, strokeWidth = 2.2.dp)
+                }
+            }
+        }
+        LinenSkeletonCard()
+
+        LinenRuledSectionHead(title = "空态与错误态视图")
+        LinenEmptyState(
+            icon = LinenLineIcons.Star,
+            title = "暂无收藏内容",
+            description = "轻触下方胶囊按钮即可创建第一条条目。",
+            actionLabel = "新建条目",
+            onActionClick = { onShowToast("点击了空态创建按钮", false) },
+            compact = true,
+        )
+        LinenErrorState(
+            title = "内容加载失败",
+            description = "请检查网络状态后重试。",
+            onRetry = { onShowToast("正在重试加载…", false) },
+            compact = true,
+        )
 
         LinenRuledSectionHead(title = "选择器与浮层弹窗")
         LinenGroupedCard {

@@ -407,6 +407,22 @@ class MotionConcurrencyPolicyTest {
         assertFalse(registry.isHidden("item:new"))
     }
 
+    @Test
+    fun `unregister clears pending source capture to prevent stuck press scale freeze`() {
+        val registry = MotionAnchorRegistry()
+        registry.registerOrUpdate(
+            key = "item:temp",
+            boundsInRoot = Rect(0f, 0f, 100f, 100f),
+            cornerRadiusDp = 16f,
+            surfaceColor = Color.White,
+            accentColor = Color.Blue,
+            graphicsLayer = null,
+        )
+        registry.unregister("item:temp")
+        assertNull(registry.snapshot("item:temp"))
+        assertFalse(registry.isCapturingSource)
+    }
+
     private class FakeLayoutCoordinates(var bounds: Rect) : LayoutCoordinates {
         override val isAttached: Boolean = true
         override val size: IntSize get() = IntSize(bounds.width.toInt(), bounds.height.toInt())

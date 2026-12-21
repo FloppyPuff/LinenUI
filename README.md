@@ -1,6 +1,6 @@
 # LinenUI — Soft Airy Bento UI / 实时玻璃 / 触感 / 无缝物理动效源码套件
 
-> 从 Cadence (`app.cadence.android`, v1.13.6) 完整抽离并深度打磨的纯净 Jetpack Compose 模板套件（Template Kit）：**零业务耦合、零 `material-icons-extended` 依赖、全 6 套色票 WCAG AA 对比度达标、内置冷却防连震触感引擎、自带 20 套纯 JVM 回归单测、附带 `:gallery` 演示模块、开箱即用**。
+> 从 Cadence (`app.cadence.android`, v1.13.6) 完整抽离并深度打磨的纯净 Jetpack Compose 模板套件（Template Kit）：**零业务耦合、零 `material-icons-extended` 依赖、全 6 套色票 WCAG AA 对比度达标、内置冷却防连震触感引擎、自带 23 套纯 JVM 回归单测、附带 `:gallery` 演示模块、开箱即用**。
 
 ---
 
@@ -10,6 +10,7 @@
 LinenUI/
 ├── README.md                          # 接入指南与依赖基线（本文件）
 ├── DESIGN.md                          # 设计语言、实时玻璃、触感规范、3 层 Z 轴动效引擎与 120Hz 红线（可直接喂给 AI Agent）
+├── COMPONENTS.md                      # 全部组件速查手册与核心特性说明
 ├── licenses/                          # OFL 1.1 字体许可（保留随包分发）
 │   ├── OFL-SpaceGrotesk.txt
 │   └── OFL-GoogleSansFlex.txt
@@ -22,7 +23,7 @@ LinenUI/
 │   ├── haptics/                       # 7 种语义触感引擎 LinenHaptics（TICK / SEGMENT / CLICK / CONFIRM / REJECT / MENU_OPEN / HOVER_TICK）
 │   ├── motion/                        # ColorOS 级共享容器变形引擎、景深模糊、锚点注册表、并发保护、预测返回速率采样、通用 Key 工厂
 │   ├── navigation/                    # 悬浮底栏与 HorizontalPager 连续进度映射及防竞态闸门（TabPagerProgressMapping / TapSwitchDriveGate）
-│   └── components/                    # 实时玻璃背景引擎与两段式渐进边缘模糊、玻璃/卵石按钮、47 枚线性图标集、悬浮玻璃底栏、液态分段胶囊、月历日期选择器、滚轮时间选择器、抽屉、弹窗、Toast、果冻交互、滑块、开关、飘雪氛围层、纯 Kotlin 快速模糊等
+│   └── components/                    # 实时玻璃背景引擎与两段式渐进边缘模糊、玻璃/卵石按钮、57 枚线性图标集、悬浮玻璃底栏、液态分段胶囊、月历日期选择器、滚轮时间选择器、抽屉、弹窗、Toast、果冻交互、滑块、开关、飘雪氛围层、纯 Kotlin 快速模糊等
 └── test/linen/ui/                     # 18 份纯 JVM 单元测试（不依赖 Android 真机/Robolectric）
 ```
 
@@ -112,7 +113,7 @@ LinenCobaltTheme(
 $env:JAVA_HOME = 'D:\Software\Common\AS\jbr'
 $gradle = "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.8.1-bin\a2l6ltp3k1vth6lwipzm5p2jp\gradle-9.8.1\bin\gradle.bat"
 
-# 1. 跑全部 20 套纯 JVM 单测
+# 1. 跑全部 23 套纯 JVM 单测
 & $gradle testDebugUnitTest
 
 # 2. 构建 Gallery 演示 App

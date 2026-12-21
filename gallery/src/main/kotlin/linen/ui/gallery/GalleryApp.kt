@@ -56,7 +56,7 @@ import linen.ui.motion.MotionAnchorRegistry
 import linen.ui.motion.MotionSilentScrollTargets
 import linen.ui.motion.depthBackgroundTransition
 import linen.ui.motion.rememberContainerTransformController
-import linen.ui.navigation.mapContinuousProgressToPager
+import linen.ui.navigation.rememberLinenTabPagerSync
 import linen.ui.theme.LinenCobaltTheme
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LinenColorScheme
@@ -108,8 +108,8 @@ fun GalleryApp() {
         val tabTitles = listOf("LinenUI", "组件库", "主题设置")
         val tabSubtitles = listOf(
             "Soft Airy Bento · 实时玻璃展厅",
-            "按钮、滑块、果冻与选择器",
-            "色票、字体、动效与 47 枚图标",
+            "按钮、输入、反馈与选择器",
+            "色票、字体、动效与 57 枚图标",
         )
         val tabItems = remember {
             listOf(
@@ -144,6 +144,11 @@ fun GalleryApp() {
             enabled = snowEnabled,
             horizontalPageProvider = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
             scheduleTabIndex = 1,
+        )
+        val tabPagerSync = rememberLinenTabPagerSync(
+            pagerState = pagerState,
+            speedPreset = settings.motionSpeed,
+            reducedMotion = reducedMotion,
         )
         val scrollInvalidation by remember {
             derivedStateOf {
@@ -191,21 +196,21 @@ fun GalleryApp() {
                             )
                         },
                         bottomBar = {
-                            val isDraggingPager = pagerState.isScrollInProgress
                             LinenFloatingTabBar(
                                 items = tabItems,
                                 selectedIndex = pagerState.currentPage,
-                                onSelect = { index ->
-                                    scope.launch { pagerState.animateScrollToPage(index) }
+                                onSelect = { index -> tabPagerSync.onTabSelected(index) },
+                                onSelectWithSource = { index, fromDrag ->
+                                    tabPagerSync.onTabSelected(index, fromDragRelease = fromDrag)
                                 },
                                 onDragProgressChanged = { progress ->
-                                    val (targetPage, offset) = mapContinuousProgressToPager(progress, pageCount = 3)
-                                    scope.launch { pagerState.requestScrollToPage(targetPage, offset) }
+                                    tabPagerSync.onBarDragProgress(progress)
                                 },
-                                swipePositionProvider = {
-                                    pagerState.currentPage + pagerState.currentPageOffsetFraction
+                                onDragStateChanged = { dragging ->
+                                    tabPagerSync.onBarDragStateChanged(dragging)
                                 },
-                                isSwipeActive = isDraggingPager,
+                                swipePositionProvider = { tabPagerSync.swipePosition() },
+                                isSwipeActive = tabPagerSync.isSwipeActive,
                                 onBarTopPositioned = { topPx ->
                                     anchorRegistry.updateBottomOccludingTopPx(topPx)
                                 },
@@ -327,6 +332,7 @@ fun GalleryApp() {
                     title = "选择时间",
                     initialHour = selectedHour,
                     initialMinute = selectedMinute,
+                    minuteStep = 5,
                     onDismiss = { showTimePicker = false },
                     onConfirm = { h, m ->
                         selectedHour = h
