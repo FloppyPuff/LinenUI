@@ -374,7 +374,7 @@ internal class ContinuousOutlineCache(
  * 不可变连续圆角 Shape：
  * - 四角独立 `CornerSize` + 平滑度 `smoothing`（默认 0.6）；
  * - 按布局方向自动映射 start/end 物理角；
- * - 内部使用有界线程安全缓存保存最多 32 个最近使用尺寸的 `Outline.Generic`；
+ * - 内部使用有界线程安全 FIFO 环形缓存保存最多 32 个尺寸的 `Outline.Generic`；
  * - 提供 [shadowCompatibleShape] 供阴影层退化为标准 `RoundedCornerShape`，规避 API 26–28 通用路径投影问题。
  */
 @Immutable
@@ -407,10 +407,13 @@ class ContinuousRoundedCornerShape(
         bottomStart: Float,
         layoutDirection: LayoutDirection,
     ): Outline {
-        if (size.width <= 0f || size.height <= 0f) {
-            return Outline.Rectangle(Rect(0f, 0f, size.width.coerceAtLeast(0f), size.height.coerceAtLeast(0f)))
+        if (!size.width.isFinite() || !size.height.isFinite() || size.width <= 0f || size.height <= 0f) {
+            val w = if (size.width.isFinite()) size.width.coerceAtLeast(0f) else 0f
+            val h = if (size.height.isFinite()) size.height.coerceAtLeast(0f) else 0f
+            return Outline.Rectangle(Rect(0f, 0f, w, h))
         }
-        if (topStart + topEnd + bottomEnd + bottomStart <= 0f) {
+        val radiusSum = topStart + topEnd + bottomEnd + bottomStart
+        if (!radiusSum.isFinite() || radiusSum <= 0f) {
             return Outline.Rectangle(size.toRect())
         }
         val ltr = layoutDirection == LayoutDirection.Ltr

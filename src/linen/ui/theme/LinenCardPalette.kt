@@ -49,7 +49,7 @@ object LinenCardPalette {
     private val mineralSageGreen = MineralColorSpec(
         seedHex = "#2E855E",
         lightBg = Color(0xFFE4F4EC),
-        lightBar = Color(0xFF479C76),
+        lightBar = Color(0xFF398763),
         lightTitle = Color(0xFF174531),
         darkBg = Color(0xFF1C2A24),
         darkBar = Color(0xFF5AC092),
@@ -58,7 +58,7 @@ object LinenCardPalette {
     private val mineralWarmAmber = MineralColorSpec(
         seedHex = "#C87A19",
         lightBg = Color(0xFFFCEFD9),
-        lightBar = Color(0xFFD99038),
+        lightBar = Color(0xFFB87420),
         lightTitle = Color(0xFF633708),
         darkBg = Color(0xFF2E251B),
         darkBar = Color(0xFFE8A64B),
@@ -67,7 +67,7 @@ object LinenCardPalette {
     private val mineralDustyRose = MineralColorSpec(
         seedHex = "#C94D65",
         lightBg = Color(0xFFFBE9EE),
-        lightBar = Color(0xFFD96980),
+        lightBar = Color(0xFFC04E66),
         lightTitle = Color(0xFF68202F),
         darkBg = Color(0xFF2F1F24),
         darkBar = Color(0xFFE87C91),
@@ -85,7 +85,7 @@ object LinenCardPalette {
     private val mineralTealStone = MineralColorSpec(
         seedHex = "#277F8C",
         lightBg = Color(0xFFE3F3F5),
-        lightBar = Color(0xFF4097A5),
+        lightBar = Color(0xFF2E818E),
         lightTitle = Color(0xFF14424A),
         darkBg = Color(0xFF1B2A2D),
         darkBar = Color(0xFF57B8C4),
@@ -123,7 +123,7 @@ object LinenCardPalette {
     private val christmasGingerGold = MineralColorSpec(
         seedHex = "#C87A19",
         lightBg = Color(0xFFFAF0DE),
-        lightBar = Color(0xFFC48F36),
+        lightBar = Color(0xFFAA7622),
         lightTitle = Color(0xFF5E3C0C),
         darkBg = Color(0xFF2D2518),
         darkBar = Color(0xFFE6B86A),
@@ -237,7 +237,7 @@ object LinenCardPalette {
                     border = matched.lightBar.copy(alpha = 0.14f),
                     accentBar = matched.lightBar,
                     titleColor = matched.lightTitle,
-                    subtitleColor = lerp(matched.lightTitle, matched.lightBar, 0.22f).copy(alpha = 0.76f),
+                    subtitleColor = lerp(matched.lightTitle, matched.lightBar, 0.08f).copy(alpha = 0.90f),
                 )
             }
         }
@@ -267,7 +267,7 @@ object LinenCardPalette {
                 border = seed.copy(alpha = 0.14f),
                 accentBar = seed,
                 titleColor = titleColor,
-                subtitleColor = lerp(titleColor, seed, 0.22f).copy(alpha = 0.76f),
+                subtitleColor = lerp(titleColor, seed, 0.08f).copy(alpha = 0.90f),
             )
         }
     }
@@ -289,7 +289,7 @@ object LinenCardPalette {
         val borderColor = if (colors.isDark) {
             Color.White.copy(alpha = (0.12f * userScale).coerceIn(0.08f, 0.18f))
         } else {
-            Color(0xFF8E8E98).copy(alpha = (0.24f * userScale).coerceIn(0.16f, 0.34f))
+            colors.tertiary.copy(alpha = (0.28f * userScale).coerceIn(0.18f, 0.38f))
         }
         return LinenCardVisualStyle(
             seedHex = "",

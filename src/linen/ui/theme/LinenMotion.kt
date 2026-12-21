@@ -69,6 +69,8 @@ internal fun observeReducedMotionState(): Boolean {
             }
         }
         runCatching { resolver.registerContentObserver(uri, false, observer) }
+        // Re-read after registration to close the TOCTOU window with system animation toggles.
+        reduced = readReduced()
         onDispose { runCatching { resolver.unregisterContentObserver(observer) } }
     }
 

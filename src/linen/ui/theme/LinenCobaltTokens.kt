@@ -16,12 +16,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import linen.ui.R // TODO: 替换为目标应用的 R 包名（例如 com.example.myapp.R）
+import linen.ui.R
 
 /**
- * LinenUI 双精品明暗配色体系（Single Source of Truth）：
- * - [LinenColorScheme.SOFT_BENTO]：柔光雾紫（冷雾灰 `#F5F5F9` + 纯白无框浮卡 + 曜石黑 + 薰衣草紫雾 / 深色冷夜幕炭灰 + 珍珠白 + 暗雾紫）
- * - [LinenColorScheme.PURE_MONO]：极简黑白（纯白画布 `#FFFFFF` + 浅灰无框卡 `#F6F6F8` + 瑞士钴蓝 `#2563EB` / 深色纯中性炭灰 `#161618` + `#202024` + `#5B9BFF`）
+ * LinenUI 三套精品明暗配色体系（Single Source of Truth）：
+ * - [LinenColorScheme.SOFT_BENTO]：柔光雾紫（冷雾灰 `#F5F5F9` + 纯白无框浮卡 + 曜石黑 + 薰衣草紫 `#6B4EFF` / 深色冷夜幕炭灰 + 珍珠白 + 暗雾紫 `#B8A4FF`）
+ * - [LinenColorScheme.PURE_MONO]：极简黑白（纯白画布 `#FFFFFF` + 浅灰无框卡 `#F6F6F8` + 瑞士钴蓝 `#2563EB` / 深色纯中性炭灰 `#161618` + `#202024` + `#7AAEFF`）
+ * - [LinenColorScheme.CHRISTMAS]：北欧冬日圣诞（暖雪亚麻 `#F7F4EE` + 蔓越莓浆果红 `#C03A4B` + 冷杉松绿 / 深松夜炭 `#0F1412` + 柔亮浆果红 `#EA7180`）
  *
  * 全站所有组件（卡片、按钮、滑块、开关、输入框、顶栏浮岛、Dock）均 100% 读取 [LinenCobaltColors] Token，零硬编码残留。
  */
@@ -35,16 +36,16 @@ enum class LinenColorScheme(
     SOFT_BENTO(
         label = "雾紫",
         lightCanvasPreview = Color(0xFFF5F5F9),
-        lightAccentPreview = Color(0xFF8466FF),
+        lightAccentPreview = Color(0xFF6B4EFF),
         darkCanvasPreview = Color(0xFF111118),
-        darkAccentPreview = Color(0xFF9B82FF),
+        darkAccentPreview = Color(0xFFB8A4FF),
     ),
     PURE_MONO(
         label = "黑白",
         lightCanvasPreview = Color(0xFFFFFFFF),
         lightAccentPreview = Color(0xFF2563EB),
         darkCanvasPreview = Color(0xFF161618),
-        darkAccentPreview = Color(0xFF5B9BFF),
+        darkAccentPreview = Color(0xFF7AAEFF),
     ),
     CHRISTMAS(
         label = "圣诞",
@@ -159,7 +160,7 @@ data class LinenCobaltColors(
     val bgPressed: Color,
     /** 精密超细结构线 borderHairline (0.65dp) */
     val hairline: Color,
-    /** 分组卡片内部水平分割线（深色提亮至 10% 保证清晰可辨） */
+    /** 分组卡片内部水平分割线（深色 6%–7% 白色半透明，保持轻盈分层） */
     val cardDivider: Color,
     /** 交互控件边界线 borderControl (0.75dp) */
     val borderControl: Color,
@@ -247,7 +248,7 @@ data class LinenCobaltColors(
     /** 底部悬浮 Tab 栏选中胶囊纵向微渐变顶 / 底色（路线 B：浅色带色温深墨 / 深色克制暗浮层） */
     val tabDockSelectedTop: Color,
     val tabDockSelectedBottom: Color,
-    /** 选中胶囊顶部高光描边色（含透明度；浅色 White 16% / 深色 White 13%） */
+    /** 选中胶囊顶部高光描边色（含透明度；浅色 White 16% / 深色 White 15%） */
     val tabDockSelectedRim: Color,
     val tabBarRimTop: Color,
     val tabBarRimBottom: Color,
@@ -391,11 +392,11 @@ private fun buildLinenPalette(
     stepperBtnBg: Color,
     dangerSoftOverride: Color? = null,
 ): LinenCobaltColors {
-    val danger = if (isDark) Color(0xFFFF7E8A) else Color(0xFFD93848)
+    val danger = if (isDark) Color(0xFFFF7E8A) else Color(0xFFC52837)
     val dangerSoft = dangerSoftOverride ?: if (isDark) Color(0xFF2E1D25) else Color(0xFFFCECEE)
-    val dangerBorder = Color.Transparent
-    val success = if (isDark) Color(0xFF4AC99B) else Color(0xFF059669)
-    val warning = if (isDark) Color(0xFFE5A94C) else Color(0xFFD97706)
+    val dangerBorder = danger.copy(alpha = 0.20f)
+    val success = if (isDark) Color(0xFF4AC99B) else Color(0xFF047857)
+    val warning = if (isDark) Color(0xFFE5A94C) else Color(0xFFB45309)
     val switchOffThumb = if (isDark) inkSecondary else Color.White
     val tabCapsuleRim = accent.copy(alpha = 0.18f)
 
@@ -526,12 +527,12 @@ val SoftBentoLightColors: LinenCobaltColors = buildLinenPalette(
     cardDivider = Color(0xFFEFEFF5),
     borderControl = Color(0xFFE4E4EE),
     inkPrimary = Color(0xFF121216),
-    inkSecondary = Color(0xFF8E8E98),
-    inkMuted = Color(0xFF8E8E98),
-    accent = Color(0xFF8466FF),
+    inkSecondary = Color(0xFF60606E),
+    inkMuted = Color(0xFF71717E),
+    accent = Color(0xFF6B4EFF),
     onAccent = Color(0xFFFFFFFF),
     accentTint = Color(0xFFF2EEFF),
-    accentBorder = Color(0xFF8466FF).copy(alpha = 0.22f),
+    accentBorder = Color(0xFF6B4EFF).copy(alpha = 0.22f),
     invertedBg = Color(0xFF141418),
     invertedInk = Color(0xFFFFFFFF),
     dockSurface = Color(0xFFFFFFFF),
@@ -554,7 +555,7 @@ val SoftBentoLightColors: LinenCobaltColors = buildLinenPalette(
     cardActionNeutralBg = Color(0xFFF2F2F7),
     cardActionNeutralFg = Color(0xFF18181E),
     cardActionAccentBg = Color(0xFFEEE9FF),
-    cardActionAccentFg = Color(0xFF6B4EFF),
+    cardActionAccentFg = Color(0xFF5D3DF5),
     floatingIslandTop = Color(0xFFFFFFFF),
     floatingIslandBottom = Color(0xFFFFFFFF),
     floatingIslandAnchor = Color(0xFFFFFFFF),
@@ -581,8 +582,8 @@ val SoftBentoDarkColors: LinenCobaltColors = buildLinenPalette(
     cardDivider = Color.White.copy(alpha = 0.06f),
     borderControl = Color.White.copy(alpha = 0.08f),
     inkPrimary = Color(0xFFF2F2F7),
-    inkSecondary = Color(0xFF8B8B9E),
-    inkMuted = Color(0xFF7E7E94),
+    inkSecondary = Color(0xFF9494A8),
+    inkMuted = Color(0xFF8989A0),
     accent = Color(0xFFB8A4FF),
     onAccent = Color(0xFF121216),
     accentTint = Color(0xFF26213E),
@@ -624,7 +625,6 @@ val SoftBentoDarkColors: LinenCobaltColors = buildLinenPalette(
     switchOnThumb = Color(0xFF14121E),
     fieldFill = Color(0xFF232331),
     stepperBtnBg = Color(0xFF2E2E3F),
-    dangerSoftOverride = Color(0xFF2E1D25),
 )
 
 // ── 方案 2：极简黑白（纯白画布 + 浅灰无框卡 / 纯中性炭灰 + 瑞士钴蓝点缀） ──────
@@ -639,8 +639,8 @@ val PureMonoLightColors: LinenCobaltColors = buildLinenPalette(
     cardDivider = Color(0xFFE8E8ED),
     borderControl = Color(0xFFE0E0E6),
     inkPrimary = Color(0xFF111113),
-    inkSecondary = Color(0xFF6E6E77),
-    inkMuted = Color(0xFF8E8E97),
+    inkSecondary = Color(0xFF5E5E68),
+    inkMuted = Color(0xFF72727C),
     accent = Color(0xFF2563EB),
     onAccent = Color(0xFFFFFFFF),
     accentTint = Color(0xFFEDF4FF),
@@ -695,7 +695,7 @@ val PureMonoDarkColors: LinenCobaltColors = buildLinenPalette(
     borderControl = Color.White.copy(alpha = 0.09f),
     inkPrimary = Color(0xFFF4F4F6),
     inkSecondary = Color(0xFF9898A0),
-    inkMuted = Color(0xFF787880),
+    inkMuted = Color(0xFF888892),
     accent = Color(0xFF7AAEFF),
     onAccent = Color(0xFF111113),
     accentTint = Color(0xFF1B283D),
@@ -752,8 +752,8 @@ val ChristmasLightColors: LinenCobaltColors = buildLinenPalette(
     cardDivider = Color(0xFFECE6DC),
     borderControl = Color(0xFFE0D8CC),
     inkPrimary = Color(0xFF1A1614),
-    inkSecondary = Color(0xFF7D746D),
-    inkMuted = Color(0xFF8C827A),
+    inkSecondary = Color(0xFF665D56),
+    inkMuted = Color(0xFF786E66),
     accent = Color(0xFFC03A4B),
     onAccent = Color(0xFFFFFFFF),
     accentTint = Color(0xFFFCEEEF),
@@ -1091,7 +1091,7 @@ object LinenCobaltSpacing {
     val floatingDockScrimHeight = 120.dp
     /**
      * 带悬浮底栏页面滚动区底部留白：渐隐遮罩高度（120dp）+ 28dp 呼吸。
-     * 恒大于「Tab 栏高度 + 底部安全距 + 24dp」（56 + 12 + 24 = 92dp），三页末项完整露出。
+     * 恒大于「Tab 栏高度 + 底部安全距 + 24dp」（52 + 12 + 24 = 88dp），三页末项完整露出。
      */
     val bottomScrollClearance = floatingDockScrimHeight + 28.dp
 }

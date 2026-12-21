@@ -1,6 +1,8 @@
 package linen.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -31,14 +33,28 @@ enum class LinenThemeMode {
     DARK,
 }
 
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
+}
+
 private fun buildLinenMaterialTypography(typography: LinenTypography): Typography = Typography(
     displayLarge = typography.heroFigure,
+    displayMedium = typography.statFigure,
+    displaySmall = typography.largeTitle,
     headlineLarge = typography.largeTitle,
     headlineMedium = typography.sectionHead,
+    headlineSmall = typography.cardTitle,
     titleLarge = typography.cardTitle,
     titleMedium = typography.optionTitle,
+    titleSmall = typography.rowLabel,
     bodyLarge = typography.rowLabel,
     bodyMedium = typography.body,
+    bodySmall = typography.rowSub,
     labelLarge = typography.action,
     labelMedium = typography.countPill,
     labelSmall = typography.caption,
@@ -68,9 +84,10 @@ fun resolveDarkTheme(themeMode: LinenThemeMode): Boolean {
 
 /**
  * LinenUI 全局主题容器：
- * 1. 支持「柔光雾紫 / 极简黑白」双套明暗配色体系与 `跟随系统 / 浅色 / 深色` 三档外观模式；
+ * 1. 支持「柔光雾紫 / 极简黑白 / 北欧圣诞」三套明暗配色体系与 `跟随系统 / 浅色 / 深色` 三档外观模式；
  * 2. `LocalOverscrollFactory provides null` 保持 120Hz 零 Stretch FBO 开销；
- * 3. 联动全局触感反馈与动画速度档位。
+ * 3. 联动全局触感反馈、实时玻璃开关与动画速度档位；
+ * 4. 可通过 [updateSystemBars] 控制是否同步宿主 Activity 状态栏/导航栏与窗口底色（子树预览可传 `false`）。
  */
 @Composable
 fun LinenCobaltTheme(
@@ -81,6 +98,7 @@ fun LinenCobaltTheme(
     motionSpeed: MotionSpeedPreset = MotionSpeedPreset.SMOOTH,
     glassBlurEnabled: Boolean = true,
     glassButtonsEnabled: Boolean = true,
+    updateSystemBars: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val dark = resolveDarkTheme(themeMode)
@@ -97,35 +115,69 @@ fun LinenCobaltTheme(
             darkColorScheme(
                 primary = colors.cobalt,
                 onPrimary = colors.onCobalt,
+                primaryContainer = colors.cobaltSoft,
+                onPrimaryContainer = colors.cobalt,
+                secondary = colors.cardActionAccentFg,
+                onSecondary = colors.onCobalt,
+                secondaryContainer = colors.well,
+                onSecondaryContainer = colors.ink,
+                tertiary = colors.success,
+                onTertiary = colors.onCobalt,
                 background = colors.paper,
                 onBackground = colors.ink,
                 surface = colors.card,
                 onSurface = colors.ink,
                 surfaceVariant = colors.well,
                 onSurfaceVariant = colors.secondary,
-                outline = colors.hairline,
+                surfaceContainerLowest = colors.paper,
+                surfaceContainerLow = colors.card,
+                surfaceContainer = colors.card,
+                surfaceContainerHigh = colors.well,
+                surfaceContainerHighest = colors.bgPressed,
+                outline = colors.borderControl,
+                outlineVariant = colors.hairline,
                 error = colors.danger,
+                onError = colors.onCobalt,
+                errorContainer = colors.dangerSoft,
+                onErrorContainer = colors.danger,
             )
         } else {
             lightColorScheme(
                 primary = colors.cobalt,
                 onPrimary = colors.onCobalt,
+                primaryContainer = colors.cobaltSoft,
+                onPrimaryContainer = colors.cobalt,
+                secondary = colors.cardActionAccentFg,
+                onSecondary = colors.onCobalt,
+                secondaryContainer = colors.well,
+                onSecondaryContainer = colors.ink,
+                tertiary = colors.success,
+                onTertiary = colors.onCobalt,
                 background = colors.paper,
                 onBackground = colors.ink,
                 surface = colors.card,
                 onSurface = colors.ink,
                 surfaceVariant = colors.well,
                 onSurfaceVariant = colors.secondary,
-                outline = colors.hairline,
+                surfaceContainerLowest = colors.card,
+                surfaceContainerLow = colors.paper,
+                surfaceContainer = colors.well,
+                surfaceContainerHigh = colors.bgPressed,
+                surfaceContainerHighest = colors.borderControl,
+                outline = colors.borderControl,
+                outlineVariant = colors.hairline,
                 error = colors.danger,
+                onError = colors.onCobalt,
+                errorContainer = colors.dangerSoft,
+                onErrorContainer = colors.danger,
             )
         }
     }
 
     val view = LocalView.current
-    if (!view.isInEditMode) {
+    if (updateSystemBars && !view.isInEditMode) {
         LaunchedEffect(view, dark, colors.paper) {
-            val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+            val window = view.context.findActivity()?.window ?: return@LaunchedEffect
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark

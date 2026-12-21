@@ -426,7 +426,7 @@ class ContinuousRoundedCornerShapeTest {
  * 本地 JVM 单测用 Path 替身：记录命令数、边界、reset 次数与闭合状态，
  * 用于验证连续圆角路径几何及缓存淘汰绝不污染旧 Outline。
  */
-@Suppress("DEPRECATION")
+@Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 private class RecordingPath : Path {
     override var fillType: PathFillType = PathFillType.NonZero
     override val isConvex: Boolean get() = true
