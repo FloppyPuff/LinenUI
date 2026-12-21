@@ -95,6 +95,11 @@ object LinenHaptics {
     @Volatile private var cachedPolicyAllowed = true
 
     private val cachedEffects = arrayOfNulls<VibrationEffect>(LinenHapticType.entries.size)
+    private val effectsLock = Any()
+    private val cooldownPolicy = HapticCooldownPolicy()
+
+    @Volatile private var hoverPrimitiveResolved = false
+    @Volatile private var cachedHoverPrimitive: VibrationEffect? = null
 
     private val cachedVibrationAttrs: Any? by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -118,6 +123,7 @@ object LinenHaptics {
     fun trigger(context: Context, type: LinenHapticType) {
         val appContext = context.applicationContext ?: context
         if (!isSystemTouchHapticAllowed(appContext)) return
+        if (!cooldownPolicy.shouldFire(type, SystemClock.elapsedRealtime())) return
         vibrate(appContext, type)
     }
 
@@ -128,6 +134,7 @@ object LinenHaptics {
     fun triggerMenuOpen(context: Context, view: View?) {
         val appContext = context.applicationContext ?: context
         if (!isSystemTouchHapticAllowed(appContext)) return
+        if (!cooldownPolicy.shouldFire(LinenHapticType.MENU_OPEN, SystemClock.elapsedRealtime())) return
         val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.CONFIRM
         } else {
@@ -146,7 +153,7 @@ object LinenHaptics {
 
     /**
      * 扫选切行 Micro Tick：
-     * - 优先直接驱动 Vibrator 的 API 30+ 线性马达 Primitive：LOW_TICK@0.72f，不支持时 TICK@0.45f；
+     * - 优先直接驱动 Vibrator 的缓存 API 31+ 线性马达 Primitive：LOW_TICK@0.40f（严格轻于 TICK@0.62f），不支持时 TICK@0.35f；
      * - 设备不支持 Primitive / 无 Vibrator 时回退 View 系统触感（API 27+ TEXT_HANDLE_MOVE，否则 CLOCK_TICK），
      *   使用 FLAG_IGNORE_VIEW_SETTING 避免 Compose 容器 View 默认值误拦（仍遵守系统全局与 App 内开关）；
      * - 最终兜底统一 Vibrator HOVER_TICK 波形。
@@ -154,13 +161,14 @@ object LinenHaptics {
     fun triggerHoverTick(context: Context, view: View?) {
         val appContext = context.applicationContext ?: context
         if (!isSystemTouchHapticAllowed(appContext)) return
+        if (!cooldownPolicy.shouldFire(LinenHapticType.HOVER_TICK, SystemClock.elapsedRealtime())) return
 
         val vibrator = resolveVibratorCached(appContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             vibrator != null &&
             cachedHasVibrator
         ) {
-            val primitiveEffect = buildHoverTickPrimitiveEffect(vibrator)
+            val primitiveEffect = resolveHoverPrimitiveCached(vibrator)
             if (primitiveEffect != null) {
                 vibrateEffect(vibrator, primitiveEffect)
                 return
@@ -202,16 +210,31 @@ object LinenHaptics {
         }
     }
 
+    private fun resolveHoverPrimitiveCached(vibrator: Vibrator): VibrationEffect? {
+        if (hoverPrimitiveResolved) return cachedHoverPrimitive
+        return synchronized(effectsLock) {
+            if (hoverPrimitiveResolved) return@synchronized cachedHoverPrimitive
+            val built = buildHoverTickPrimitiveEffect(vibrator)
+            cachedHoverPrimitive = built
+            hoverPrimitiveResolved = true
+            built
+        }
+    }
+
+    private fun primitivesSupportedSafe(vibrator: Vibrator, vararg primitives: Int): Boolean =
+        runCatching { vibrator.areAllPrimitivesSupported(*primitives) }.getOrDefault(false)
+
     private fun buildHoverTickPrimitiveEffect(vibrator: Vibrator): VibrationEffect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
+        val amp = HapticCooldownPolicy.primitiveAmplitudeFor(LinenHapticType.HOVER_TICK)
+        if (primitivesSupportedSafe(vibrator, VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.72f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, amp)
                 .compose()
         }
-        if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)) {
+        if (primitivesSupportedSafe(vibrator, VibrationEffect.Composition.PRIMITIVE_TICK)) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.45f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, (amp - 0.05f).coerceAtLeast(0.25f))
                 .compose()
         }
         return null
@@ -222,14 +245,20 @@ object LinenHaptics {
         if (cachedPolicyTimestampMs != 0L && (now - cachedPolicyTimestampMs) < POLICY_CACHE_TTL_MS) {
             return cachedPolicyAllowed
         }
-        val touchEnabled = runCatching {
-            @Suppress("DEPRECATION")
-            Settings.System.getInt(
-                context.contentResolver,
-                Settings.System.HAPTIC_FEEDBACK_ENABLED,
-                1,
-            ) != 0
-        }.getOrDefault(true)
+        // API 33+ VibrationAttributes.USAGE_TOUCH automatically respects system touch haptic settings;
+        // Settings.System.HAPTIC_FEEDBACK_ENABLED is deprecated and can return stale values on newer ROMs.
+        val touchEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            true
+        } else {
+            runCatching {
+                @Suppress("DEPRECATION")
+                Settings.System.getInt(
+                    context.contentResolver,
+                    Settings.System.HAPTIC_FEEDBACK_ENABLED,
+                    1,
+                ) != 0
+            }.getOrDefault(true)
+        }
 
         val allowed = if (!touchEnabled) {
             false
@@ -257,8 +286,10 @@ object LinenHaptics {
 
     private fun resolveEffectCached(vibrator: Vibrator, type: LinenHapticType): VibrationEffect {
         val idx = type.ordinal
-        cachedEffects[idx]?.let { return it }
-        return buildEffect(vibrator, type).also { cachedEffects[idx] = it }
+        synchronized(effectsLock) {
+            cachedEffects[idx]?.let { return it }
+            return buildEffect(vibrator, type).also { cachedEffects[idx] = it }
+        }
     }
 
     private fun resolveVibrator(context: Context): Vibrator? {
@@ -286,15 +317,19 @@ object LinenHaptics {
 
     private fun buildMenuOpenEffect(vibrator: Vibrator): VibrationEffect {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            vibrator.areAllPrimitivesSupported(
+            primitivesSupportedSafe(
+                vibrator,
                 VibrationEffect.Composition.PRIMITIVE_TICK,
                 VibrationEffect.Composition.PRIMITIVE_CLICK,
             )
         ) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.65f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.62f)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.95f, 45)
                 .compose()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
         }
         return createWaveformSafe(
             vibrator = vibrator,
@@ -304,11 +339,12 @@ object LinenHaptics {
     }
 
     private fun buildHoverTickEffect(vibrator: Vibrator): VibrationEffect {
+        val amp = HapticCooldownPolicy.primitiveAmplitudeFor(LinenHapticType.HOVER_TICK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
+            primitivesSupportedSafe(vibrator, VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
         ) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.42f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, amp)
                 .compose()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -319,10 +355,13 @@ object LinenHaptics {
 
     private fun buildSegmentTickEffect(vibrator: Vibrator): VibrationEffect {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)
+            primitivesSupportedSafe(vibrator, VibrationEffect.Composition.PRIMITIVE_TICK)
         ) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.82f)
+                .addPrimitive(
+                    VibrationEffect.Composition.PRIMITIVE_TICK,
+                    HapticCooldownPolicy.primitiveAmplitudeFor(LinenHapticType.SEGMENT),
+                )
                 .compose()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -333,17 +372,20 @@ object LinenHaptics {
 
     private fun buildTickEffect(vibrator: Vibrator): VibrationEffect {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
+            primitivesSupportedSafe(vibrator, VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
         ) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.65f)
+                .addPrimitive(
+                    VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                    HapticCooldownPolicy.primitiveAmplitudeFor(LinenHapticType.TICK),
+                )
                 .compose()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)
+            primitivesSupportedSafe(vibrator, VibrationEffect.Composition.PRIMITIVE_TICK)
         ) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.52f)
                 .compose()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -354,10 +396,13 @@ object LinenHaptics {
 
     private fun buildClickEffect(vibrator: Vibrator): VibrationEffect {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)
+            primitivesSupportedSafe(vibrator, VibrationEffect.Composition.PRIMITIVE_CLICK)
         ) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.78f)
+                .addPrimitive(
+                    VibrationEffect.Composition.PRIMITIVE_CLICK,
+                    HapticCooldownPolicy.primitiveAmplitudeFor(LinenHapticType.CLICK),
+                )
                 .compose()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -368,15 +413,23 @@ object LinenHaptics {
 
     private fun buildConfirmEffect(vibrator: Vibrator): VibrationEffect {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            vibrator.areAllPrimitivesSupported(
+            primitivesSupportedSafe(
+                vibrator,
                 VibrationEffect.Composition.PRIMITIVE_TICK,
                 VibrationEffect.Composition.PRIMITIVE_CLICK,
             )
         ) {
             return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f, 55)
+                .addPrimitive(
+                    VibrationEffect.Composition.PRIMITIVE_CLICK,
+                    HapticCooldownPolicy.primitiveAmplitudeFor(LinenHapticType.CONFIRM),
+                    55,
+                )
                 .compose()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
         }
         return createWaveformSafe(
             vibrator = vibrator,
@@ -387,16 +440,20 @@ object LinenHaptics {
 
     private fun buildRejectEffect(vibrator: Vibrator): VibrationEffect {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            vibrator.areAllPrimitivesSupported(
+            primitivesSupportedSafe(
+                vibrator,
                 VibrationEffect.Composition.PRIMITIVE_CLICK,
                 VibrationEffect.Composition.PRIMITIVE_TICK,
             )
         ) {
             return VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.90f)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.95f, 45)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.75f, 45)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.88f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.92f, 45)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.72f, 45)
                 .compose()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
         }
         return createWaveformSafe(
             vibrator = vibrator,
