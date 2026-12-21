@@ -1346,7 +1346,7 @@ fun LinenListRow(
         if (trailingText != null) {
             Spacer(Modifier.width(10.dp))
             Row(
-                modifier = Modifier.weight(0.65f, fill = false),
+                modifier = Modifier.widthIn(max = 160.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (trailingDotColor != null) {

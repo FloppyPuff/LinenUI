@@ -367,6 +367,7 @@ fun GalleryApp() {
                         LinenPrimaryButton(
                             text = "我知道了",
                             onClick = { showSheet = false },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                     }
