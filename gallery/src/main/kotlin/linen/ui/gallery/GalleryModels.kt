@@ -27,7 +27,7 @@ data class GalleryIconEntry(
 
 @Immutable
 data class GallerySettingsState(
-    val colorScheme: LinenColorScheme = LinenColorScheme.SOFT_BENTO,
+    val colorScheme: LinenColorScheme = LinenColorScheme.CLASSIC,
     val themeMode: LinenThemeMode = LinenThemeMode.SYSTEM,
     val displayFont: LinenDisplayFont = LinenDisplayFont.SPACE_GROTESK,
     val motionSpeed: MotionSpeedPreset = MotionSpeedPreset.SMOOTH,
@@ -35,6 +35,7 @@ data class GallerySettingsState(
     val glassButtonsEnabled: Boolean = true,
     val snowEnabled: Boolean = false,
     val hapticsEnabled: Boolean = true,
+    val useEnglish: Boolean = false,
 )
 
 val SampleGalleryCards: List<GalleryCardItem> = listOf(
@@ -104,7 +105,7 @@ val SampleGalleryCards: List<GalleryCardItem> = listOf(
         id = 6,
         tag = "ZERO DEPS",
         title = "零图标库依赖套件",
-        subtitle = "47 枚线性矢量图标",
+        subtitle = "57 枚线性矢量图标",
         metric = "0 KB",
         colorHex = "#277F8C",
         detailNotes = listOf(

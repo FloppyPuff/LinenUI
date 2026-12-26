@@ -41,6 +41,9 @@ object FastBitmapBlur {
         radius: Int,
     ) {
         val window = radius * 2 + 1
+        // 16-bit fixed-point reciprocal eliminates 4 integer divisions per pixel in inner loop.
+        val invWindow = ((1L shl 16) / window).toInt()
+        val half = window / 2
         val maxX = width - 1
         for (y in 0 until height) {
             val rowOffset = y * width
@@ -58,10 +61,10 @@ object FastBitmapBlur {
             }
 
             for (x in 0 until width) {
-                val a = (aSum / window).coerceIn(0, 255)
-                val r = (rSum / window).coerceIn(0, 255)
-                val g = (gSum / window).coerceIn(0, 255)
-                val b = (bSum / window).coerceIn(0, 255)
+                val a = (((aSum + half) * invWindow) ushr 16).coerceIn(0, 255)
+                val r = (((rSum + half) * invWindow) ushr 16).coerceIn(0, 255)
+                val g = (((gSum + half) * invWindow) ushr 16).coerceIn(0, 255)
+                val b = (((bSum + half) * invWindow) ushr 16).coerceIn(0, 255)
                 dst[rowOffset + x] = (a shl 24) or (r shl 16) or (g shl 8) or b
 
                 val removeIdx = (x - radius).coerceIn(0, maxX)
@@ -85,6 +88,8 @@ object FastBitmapBlur {
         radius: Int,
     ) {
         val window = radius * 2 + 1
+        val invWindow = ((1L shl 16) / window).toInt()
+        val half = window / 2
         val maxY = height - 1
         for (x in 0 until width) {
             var aSum = 0
@@ -101,10 +106,10 @@ object FastBitmapBlur {
             }
 
             for (y in 0 until height) {
-                val a = (aSum / window).coerceIn(0, 255)
-                val r = (rSum / window).coerceIn(0, 255)
-                val g = (gSum / window).coerceIn(0, 255)
-                val b = (bSum / window).coerceIn(0, 255)
+                val a = (((aSum + half) * invWindow) ushr 16).coerceIn(0, 255)
+                val r = (((rSum + half) * invWindow) ushr 16).coerceIn(0, 255)
+                val g = (((gSum + half) * invWindow) ushr 16).coerceIn(0, 255)
+                val b = (((bSum + half) * invWindow) ushr 16).coerceIn(0, 255)
                 dst[y * width + x] = (a shl 24) or (r shl 16) or (g shl 8) or b
 
                 val removeY = (y - radius).coerceIn(0, maxY)

@@ -56,10 +56,12 @@ import linen.ui.motion.MotionAnchorRegistry
 import linen.ui.motion.MotionSilentScrollTargets
 import linen.ui.motion.depthBackgroundTransition
 import linen.ui.motion.rememberContainerTransformController
+import linen.ui.navigation.linenTabPagerTransition
 import linen.ui.navigation.rememberLinenTabPagerSync
 import linen.ui.theme.LinenCobaltTheme
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LinenColorScheme
+import linen.ui.theme.LinenStrings
 import linen.ui.theme.LinenThemeMode
 import linen.ui.theme.LocalLinenColors
 import linen.ui.theme.rememberReducedMotion
@@ -94,6 +96,7 @@ fun GalleryApp() {
         motionSpeed = settings.motionSpeed,
         glassBlurEnabled = settings.glassBlurEnabled,
         glassButtonsEnabled = settings.glassButtonsEnabled,
+        strings = if (settings.useEnglish) LinenStrings.English else LinenStrings.Chinese,
     ) {
         val colors = LocalLinenColors.current
         val reducedMotion = rememberReducedMotion()
@@ -115,13 +118,13 @@ fun GalleryApp() {
             listOf(
                 LinenTabItem(
                     label = "展厅",
-                    icon = LinenNavIcons.TodayOutline,
-                    selectedIcon = LinenNavIcons.TodayFilled,
+                    icon = LinenNavIcons.HomeOutline,
+                    selectedIcon = LinenNavIcons.HomeFilled,
                 ),
                 LinenTabItem(
                     label = "组件",
-                    icon = LinenNavIcons.ScheduleOutline,
-                    selectedIcon = LinenNavIcons.ScheduleFilled,
+                    icon = LinenNavIcons.GridOutline,
+                    selectedIcon = LinenNavIcons.GridFilled,
                 ),
                 LinenTabItem(
                     label = "主题",
@@ -143,7 +146,7 @@ fun GalleryApp() {
         val snowController = rememberChristmasSnowController(
             enabled = snowEnabled,
             horizontalPageProvider = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-            scheduleTabIndex = 1,
+            calmTabIndex = 1,
         )
         val tabPagerSync = rememberLinenTabPagerSync(
             pagerState = pagerState,
@@ -224,11 +227,6 @@ fun GalleryApp() {
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
-                            LinenToastOverlay(
-                                toast = toast,
-                                onDismiss = { toast = null },
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
                         },
                     ) { topBarHeight, bottomBarHeight ->
                         if (snowEnabled) {
@@ -243,6 +241,15 @@ fun GalleryApp() {
                             beyondViewportPageCount = 1,
                             modifier = Modifier.fillMaxSize(),
                         ) { page ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .linenTabPagerTransition(
+                                        pagerState = pagerState,
+                                        page = page,
+                                        reducedMotion = reducedMotion,
+                                    ),
+                            ) {
                             when (page) {
                                 0 -> ShowcaseTab(
                                     scrollState = scrollStates[0],
@@ -284,6 +291,7 @@ fun GalleryApp() {
                                     onShowToast = ::showToast,
                                 )
                             }
+                            }
                         }
                     }
                 }
@@ -300,6 +308,7 @@ fun GalleryApp() {
                 ContainerTransformHost(
                     controller = detailController,
                     predictiveBackEnabled = true,
+                    blockTouches = true,
                 ) { item, dismiss ->
                     CardDetailScreen(
                         item = item,
@@ -402,6 +411,13 @@ fun GalleryApp() {
                         color = colors.secondary,
                     )
                 }
+
+                // 全局最顶层 Toast 覆盖，避免被二级详情页/抽屉/弹窗遮挡
+                LinenToastOverlay(
+                    toast = toast,
+                    onDismiss = { toast = null },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
     }

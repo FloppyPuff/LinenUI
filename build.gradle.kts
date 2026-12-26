@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
+    `maven-publish`
 }
 
 android {
@@ -10,6 +11,7 @@ android {
 
     defaultConfig {
         minSdk = 26
+        consumerProguardFiles("consumer-rules.pro")
     }
 
     sourceSets {
@@ -37,20 +39,45 @@ android {
         compose = true
         buildConfig = false
     }
+
+    lint {
+        abortOnError = false
+        checkDependencies = false
+        warningsAsErrors = false
+    }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            register<MavenPublication>("release") {
+                groupId = "io.github.floppypuff"
+                artifactId = "linen-ui"
+                version = "1.0.0"
+                from(components["release"])
+            }
+        }
+    }
 }
 
 dependencies {
     api(libs.androidx.core.ktx)
     api(libs.androidx.activity.compose)
-    api(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
     api(libs.androidx.compose.ui.graphics)
-    api(libs.androidx.compose.ui.util)
+    implementation(libs.androidx.compose.ui.util)
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
-    api(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

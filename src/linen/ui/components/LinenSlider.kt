@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -46,8 +47,10 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import linen.ui.haptics.LocalLinenHaptics
@@ -63,20 +67,29 @@ import linen.ui.theme.LinenMotion
 import linen.ui.theme.DisplayFontFamily
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.LocalLinenStrings
 import linen.ui.theme.rememberReducedMotion
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** 归一化安全范围：过滤非有限值并纠正反向区间，防止 coerceIn 抛出 IllegalArgumentException。 */
+internal fun sliderSafeRange(valueRange: ClosedFloatingPointRange<Float>): ClosedFloatingPointRange<Float> {
+    val a = if (valueRange.start.isFinite()) valueRange.start else 0f
+    val b = if (valueRange.endInclusive.isFinite()) valueRange.endInclusive else 1f
+    return if (a <= b) a..b else b..a
+}
 
 /** 计算滑块当前值在 `valueRange` 内的归一化位置（`0f..1f`），非法跨度安全退化。 */
 internal fun sliderFractionOf(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
 ): Float {
-    if (value.isNaN()) return 0f
-    val rawSpan = valueRange.endInclusive - valueRange.start
-    val span = if (rawSpan.isNaN()) 0.0001f else rawSpan.coerceAtLeast(0.0001f)
-    val fraction = (value - valueRange.start) / span
-    if (fraction.isNaN()) return 0f
+    if (!value.isFinite()) return 0f
+    val safe = sliderSafeRange(valueRange)
+    val span = (safe.endInclusive - safe.start).coerceAtLeast(0.0001f)
+    if (safe.endInclusive <= safe.start) return 0f
+    val fraction = (value - safe.start) / span
+    if (!fraction.isFinite()) return 0f
     return fraction.coerceIn(0f, 1f)
 }
 
@@ -90,12 +103,16 @@ internal fun sliderAdvanceValue(
     usableWidthPx: Float,
     valueRange: ClosedFloatingPointRange<Float>,
 ): Float {
-    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
-    val safeWidth = usableWidthPx.coerceAtLeast(1f)
+    val safe = sliderSafeRange(valueRange)
+    val safeCurrent = if (currentValue.isFinite()) currentValue.coerceIn(safe.start, safe.endInclusive) else safe.start
+    if (!deltaPx.isFinite()) return safeCurrent
+    val span = (safe.endInclusive - safe.start).coerceAtLeast(0.0001f)
+    if (safe.endInclusive <= safe.start) return safe.start
+    val safeWidth = if (usableWidthPx.isFinite()) usableWidthPx.coerceAtLeast(1f) else 1f
     val deltaFraction = deltaPx / safeWidth
-    val advanced = currentValue + deltaFraction * span
-    if (advanced.isNaN()) return currentValue.coerceIn(valueRange.start, valueRange.endInclusive)
-    return advanced.coerceIn(valueRange.start, valueRange.endInclusive)
+    val advanced = safeCurrent + deltaFraction * span
+    if (!advanced.isFinite()) return safeCurrent
+    return advanced.coerceIn(safe.start, safe.endInclusive)
 }
 
 /** 根据归一化位置计算触感分桶；桶数非法时返回 0 桶（不触发任何触感）。 */
@@ -104,6 +121,16 @@ internal fun sliderHapticBucketOf(fraction: Float, bucketCount: Int): Int {
     val safeFraction = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
     return (safeFraction * bucketCount).roundToInt()
 }
+
+/** 计算 RTL/LTR 下滑块的视觉归一化位置。 */
+internal fun sliderEffectiveFraction(fraction: Float, isRtl: Boolean): Float {
+    val safe = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
+    return if (isRtl) 1f - safe else safe
+}
+
+/** 计算 RTL/LTR 下水平拖动像素增量对数值方向的映射。 */
+internal fun sliderDirectionalDeltaPx(rawDeltaPx: Float, isRtl: Boolean): Float =
+    if (isRtl) -rawDeltaPx else rawDeltaPx
 
 /** 圆钮左上角像素偏移：始终把圆钮（含放大态）限制在控件宽度内，不画出卡片边缘。 */
 internal fun sliderThumbLeftPx(
@@ -138,14 +165,16 @@ fun LinenSliderRow(
     stepAmount: Float? = null,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
     val reducedMotion = rememberReducedMotion()
     val effectiveSpeed = rememberEffectiveMotionSpeed()
     val currentValue by rememberUpdatedState(value)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
-    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
-    val fraction = sliderFractionOf(value, valueRange)
+    val safeRange = sliderSafeRange(valueRange)
+    val span = (safeRange.endInclusive - safeRange.start).coerceAtLeast(0.0001f)
+    val fraction = sliderFractionOf(value, safeRange)
     var lastBucket by remember { mutableIntStateOf(sliderHapticBucketOf(fraction, hapticBucketCount)) }
     var isDragging by remember { mutableStateOf(false) }
 
@@ -178,12 +207,20 @@ fun LinenSliderRow(
         Brush.horizontalGradient(colors = activeColors)
     }
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val visualFraction = sliderEffectiveFraction(fraction, isRtl)
     var sliderWidthPx by remember { mutableIntStateOf(0) }
 
+    val hasStepButtons = stepAmount != null && stepAmount > 0f
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                start = 16.dp,
+                end = if (hasStepButtons) 6.dp else 16.dp,
+                top = if (hasStepButtons) 2.dp else 12.dp,
+                bottom = 12.dp,
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -195,20 +232,20 @@ fun LinenSliderRow(
                 style = LinenCobaltTypography.rowLabel,
                 modifier = Modifier.weight(1f),
             )
-            if (stepAmount != null && stepAmount > 0f) {
+            if (hasStepButtons) {
                 val epsilon = span * 0.001f
-                val canDecrease = value > valueRange.start + epsilon
-                val canIncrease = value < valueRange.endInclusive - epsilon
+                val canDecrease = value > safeRange.start + epsilon
+                val canIncrease = value < safeRange.endInclusive - epsilon
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     SliderStepButton(
                         isPlus = false,
                         enabled = canDecrease,
-                        contentDescription = "减小$label",
+                        contentDescription = strings.formatDecreaseLabel(label),
                         onClick = {
-                            val next = (currentValue - stepAmount).coerceIn(valueRange.start, valueRange.endInclusive)
+                            val next = (currentValue - stepAmount).coerceIn(safeRange.start, safeRange.endInclusive)
                             haptics.tick()
                             currentOnValueChange(next)
                             currentOnFinished?.invoke()
@@ -222,14 +259,14 @@ fun LinenSliderRow(
                         fontWeight = FontWeight.SemiBold,
                         style = LinenCobaltTypography.countPill,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.widthIn(min = 42.dp),
+                        modifier = Modifier.widthIn(min = 38.dp),
                     )
                     SliderStepButton(
                         isPlus = true,
                         enabled = canIncrease,
-                        contentDescription = "增大$label",
+                        contentDescription = strings.formatIncreaseLabel(label),
                         onClick = {
-                            val next = (currentValue + stepAmount).coerceIn(valueRange.start, valueRange.endInclusive)
+                            val next = (currentValue + stepAmount).coerceIn(safeRange.start, safeRange.endInclusive)
                             haptics.tick()
                             currentOnValueChange(next)
                             currentOnFinished?.invoke()
@@ -248,11 +285,12 @@ fun LinenSliderRow(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (hasStepButtons) 0.dp else 8.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(end = if (hasStepButtons) 10.dp else 0.dp)
                 .height(30.dp)
                 .onSizeChanged { sliderWidthPx = it.width },
             contentAlignment = Alignment.CenterStart,
@@ -265,11 +303,13 @@ fun LinenSliderRow(
                         contentDescription = label
                         stateDescription = valueText
                         progressBarRangeInfo = ProgressBarRangeInfo(
-                            current = currentValue.coerceIn(valueRange.start, valueRange.endInclusive),
-                            range = valueRange,
+                            current = currentValue.let { if (it.isFinite()) it else safeRange.start }
+                                .coerceIn(safeRange.start, safeRange.endInclusive),
+                            range = safeRange,
                         )
                         setProgress { targetValue ->
-                            val clamped = targetValue.coerceIn(valueRange.start, valueRange.endInclusive)
+                            val clamped = (if (targetValue.isFinite()) targetValue else safeRange.start)
+                                .coerceIn(safeRange.start, safeRange.endInclusive)
                             if (clamped != currentValue) {
                                 currentOnValueChange(clamped)
                                 currentOnFinished?.invoke()
@@ -279,14 +319,15 @@ fun LinenSliderRow(
                             }
                         }
                     }
-                    .pointerInput(valueRange, hapticBucketCount) {
+                    .pointerInput(valueRange, hapticBucketCount, isRtl) {
                         val thumbRadiusPx = 10.dp.toPx()
                         val edgeInsetPx = thumbRadiusPx + 1.5.dp.toPx()
                         val touchSlop = viewConfiguration.touchSlop
 
                         fun emitValue(newValue: Float) {
-                            val clamped = newValue.coerceIn(valueRange.start, valueRange.endInclusive)
-                            val bucket = sliderHapticBucketOf(sliderFractionOf(clamped, valueRange), hapticBucketCount)
+                            val clamped = (if (newValue.isFinite()) newValue else safeRange.start)
+                                .coerceIn(safeRange.start, safeRange.endInclusive)
+                            val bucket = sliderHapticBucketOf(sliderFractionOf(clamped, safeRange), hapticBucketCount)
                             if (bucket != lastBucket) {
                                 lastBucket = bucket
                                 haptics.tick()
@@ -308,7 +349,7 @@ fun LinenSliderRow(
                                 val usableWidth = (size.width - edgeInsetPx * 2f).coerceAtLeast(1f)
                                 virtualValue = sliderAdvanceValue(
                                     currentValue = virtualValue,
-                                    deltaPx = newX - lastX,
+                                    deltaPx = sliderDirectionalDeltaPx(newX - lastX, isRtl),
                                     usableWidthPx = usableWidth,
                                     valueRange = valueRange,
                                 )
@@ -402,13 +443,18 @@ fun LinenSliderRow(
                     style = Stroke(width = slotBorderPx),
                 )
 
-                // 激活轨：与开关同色同频的纯净主题主色，带极克制光泽过渡
-                val thumbCenterX = (trackLeft + trackWidth * fraction).coerceIn(trackLeft, trackRight)
-                val activeWidth = (thumbCenterX - trackLeft).coerceAtLeast(0f)
+                // 激活轨：与开关同色同频的纯净主题主色，带极克制光泽过渡（RTL 从右侧生长）
+                val thumbCenterX = (trackLeft + trackWidth * visualFraction).coerceIn(trackLeft, trackRight)
+                val activeLeft = if (isRtl) thumbCenterX else trackLeft
+                val activeWidth = if (isRtl) {
+                    (trackRight - thumbCenterX).coerceAtLeast(0f)
+                } else {
+                    (thumbCenterX - trackLeft).coerceAtLeast(0f)
+                }
                 if (activeWidth > 0.5f) {
                     drawRoundRect(
                         brush = activeBrush,
-                        topLeft = Offset(trackLeft, trackTop),
+                        topLeft = Offset(activeLeft, trackTop),
                         size = Size(activeWidth, trackHeight),
                         cornerRadius = corner,
                     )
@@ -422,7 +468,7 @@ fun LinenSliderRow(
                     widthPx = sliderWidthPx.toFloat(),
                     edgeInsetPx = edgeInsetPx,
                     thumbRadiusPx = thumbRadiusPx,
-                    fraction = fraction,
+                    fraction = visualFraction,
                 )
                 Box(
                     modifier = Modifier
@@ -442,7 +488,7 @@ fun LinenSliderRow(
                                         ambientColor = Color.Black.copy(alpha = 0.30f),
                                         spotColor = Color.Black.copy(alpha = 0.42f),
                                     )
-                                    .background(Color(0xFFF2F2F7), CircleShape)
+                                    .background(colors.switchOnThumb, CircleShape)
                                     .border(
                                         width = 0.75.dp,
                                         brush = Brush.linearGradient(
@@ -488,18 +534,95 @@ private fun SliderStepButton(
     if (!glassButtonsEnabled) {
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(colors.well)
+                .size(48.dp)
                 .semantics { this.contentDescription = contentDescription }
                 .then(
                     if (enabled) {
-                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                        Modifier.clickable(
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
                     } else {
                         Modifier
                     },
                 ),
             contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(colors.well),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(10.dp)) {
+                    val stroke = 1.6.dp.toPx()
+                    val midY = size.height / 2f
+                    drawLine(
+                        color = fgColor,
+                        start = Offset(0f, midY),
+                        end = Offset(size.width, midY),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                    if (isPlus) {
+                        val midX = size.width / 2f
+                        drawLine(
+                            color = fgColor,
+                            start = Offset(midX, 0f),
+                            end = Offset(midX, size.height),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+    val surfaceModifier = if (enabled) {
+        Modifier.linenPebbleSurface(
+            shape = CircleShape,
+            tone = LinenPebbleTone.CARD_SECONDARY,
+        )
+    } else {
+        Modifier
+            .clip(CircleShape)
+            .background(colors.well.copy(alpha = 0.65f))
+    }
+    val outerInteraction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .semantics { this.contentDescription = contentDescription }
+            .then(
+                if (enabled) {
+                    Modifier.clickable(
+                        interactionSource = outerInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        JellyInteractive(
+            spec = JellyTouchSpec.Circular,
+            shape = CircleShape,
+            luminousOverlayColor = colors.bgPressed.copy(alpha = 0.65f),
+            luminousRimColor = Color.Unspecified,
+            onClick = onClick,
+            enabled = enabled,
+            hapticOnPress = false,
+            hapticOnClick = false,
+            surfaceModifier = surfaceModifier,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier
+                .size(28.dp)
+                .clearAndSetSemantics {},
         ) {
             Canvas(modifier = Modifier.size(10.dp)) {
                 val stroke = 1.6.dp.toPx()
@@ -521,54 +644,6 @@ private fun SliderStepButton(
                         cap = StrokeCap.Round,
                     )
                 }
-            }
-        }
-        return
-    }
-    val surfaceModifier = if (enabled) {
-        Modifier.linenPebbleSurface(
-            shape = CircleShape,
-            tone = LinenPebbleTone.CARD_SECONDARY,
-        )
-    } else {
-        Modifier
-            .clip(CircleShape)
-            .background(colors.well.copy(alpha = 0.65f))
-    }
-    JellyInteractive(
-        spec = JellyTouchSpec.Circular,
-        shape = CircleShape,
-        luminousOverlayColor = colors.bgPressed.copy(alpha = 0.65f),
-        luminousRimColor = Color.Unspecified,
-        onClick = onClick,
-        enabled = enabled,
-        hapticOnPress = false,
-        hapticOnClick = false,
-        surfaceModifier = surfaceModifier,
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier
-            .size(28.dp)
-            .semantics { this.contentDescription = contentDescription },
-    ) {
-        Canvas(modifier = Modifier.size(10.dp)) {
-            val stroke = 1.6.dp.toPx()
-            val midY = size.height / 2f
-            drawLine(
-                color = fgColor,
-                start = Offset(0f, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            if (isPlus) {
-                val midX = size.width / 2f
-                drawLine(
-                    color = fgColor,
-                    start = Offset(midX, 0f),
-                    end = Offset(midX, size.height),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
-                )
             }
         }
     }

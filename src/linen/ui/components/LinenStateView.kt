@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +27,7 @@ import linen.ui.motion.motionPressScale
 import linen.ui.theme.ContinuousRoundedCornerShape
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.LocalLinenStrings
 
 /**
  * 系统级空状态视图（`LinenEmptyState`）：
@@ -52,9 +54,7 @@ fun LinenEmptyState(
             .then(
                 if (compact) {
                     Modifier
-                        .clip(shape)
-                        .background(colors.card, shape)
-                        .border(0.75.dp, colors.hairline, shape)
+                        .linenBentoCardSurface(shape = shape, elevation = 10.dp)
                         .padding(horizontal = 20.dp, vertical = 28.dp)
                 } else {
                     Modifier.padding(horizontal = 28.dp, vertical = 48.dp)
@@ -63,11 +63,11 @@ fun LinenEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        CompositionLocalProvider(LocalOnCardSurface provides (compact || LocalOnCardSurface.current)) {
         Box(
             modifier = Modifier
                 .size(if (compact) 48.dp else 60.dp)
-                .background(colors.well, CircleShape)
-                .border(0.75.dp, colors.hairline, CircleShape),
+                .background(colors.well, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -114,6 +114,7 @@ fun LinenEmptyState(
                 modifier = btnModifier,
             )
         }
+        }
     }
 }
 
@@ -125,11 +126,12 @@ fun LinenErrorState(
     title: String,
     modifier: Modifier = Modifier,
     description: String? = null,
-    retryLabel: String = "重试",
+    retryLabel: String? = null,
     onRetry: (() -> Unit)? = null,
     compact: Boolean = false,
 ) {
     val colors = LocalLinenColors.current
+    val resolvedRetryLabel = retryLabel ?: LocalLinenStrings.current.retry
     val shape = ContinuousRoundedCornerShape(if (compact) 20.dp else 24.dp)
 
     Column(
@@ -138,9 +140,7 @@ fun LinenErrorState(
             .then(
                 if (compact) {
                     Modifier
-                        .clip(shape)
-                        .background(colors.card, shape)
-                        .border(0.75.dp, colors.dangerBorder, shape)
+                        .linenBentoCardSurface(shape = shape, elevation = 10.dp)
                         .padding(horizontal = 20.dp, vertical = 28.dp)
                 } else {
                     Modifier.padding(horizontal = 28.dp, vertical = 48.dp)
@@ -149,11 +149,11 @@ fun LinenErrorState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        CompositionLocalProvider(LocalOnCardSurface provides (compact || LocalOnCardSurface.current)) {
         Box(
             modifier = Modifier
                 .size(if (compact) 48.dp else 60.dp)
-                .background(colors.dangerSoft, CircleShape)
-                .border(0.75.dp, colors.dangerBorder, CircleShape),
+                .background(colors.dangerSoft, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -182,9 +182,10 @@ fun LinenErrorState(
         if (onRetry != null) {
             Spacer(Modifier.height(if (compact) 16.dp else 20.dp))
             LinenSecondaryButton(
-                text = retryLabel,
+                text = resolvedRetryLabel,
                 onClick = onRetry,
             )
+        }
         }
     }
 }

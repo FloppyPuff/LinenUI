@@ -1214,15 +1214,24 @@ fun rememberScreenCornerRadiusDp(): Float {
     var radiusDp by remember(view, density) { mutableFloatStateOf(readRadiusDp()) }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         DisposableEffect(view, density) {
-            val listener = object : android.view.View.OnAttachStateChangeListener {
+            val attachListener = object : android.view.View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: android.view.View) {
                     radiusDp = readRadiusDp()
                 }
                 override fun onViewDetachedFromWindow(v: android.view.View) = Unit
             }
-            view.addOnAttachStateChangeListener(listener)
+            // 使用 addOnLayoutChangeListener 而非覆盖 Compose 的 OnApplyWindowInsetsListener，兼容折叠屏/分屏/旋转圆角变化
+            val layoutListener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val latest = readRadiusDp()
+                if (latest != radiusDp) radiusDp = latest
+            }
+            view.addOnAttachStateChangeListener(attachListener)
+            view.addOnLayoutChangeListener(layoutListener)
             radiusDp = readRadiusDp()
-            onDispose { view.removeOnAttachStateChangeListener(listener) }
+            onDispose {
+                view.removeOnAttachStateChangeListener(attachListener)
+                view.removeOnLayoutChangeListener(layoutListener)
+            }
         }
     }
     return radiusDp

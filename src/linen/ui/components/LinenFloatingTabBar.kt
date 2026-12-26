@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
@@ -57,6 +58,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -70,6 +72,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -113,7 +116,7 @@ data class LinenTabItem(
     val iconScale: Float = 1f,
 )
 
-/** 底部悬浮 Tab 栏柔和纯色雾丸滑块在不同色票下的语义色组（纯函数派生，便于全 6 套色票单测校验）。 */
+/** 底部悬浮 Tab 栏柔和纯色雾丸滑块在不同色票下的语义色组（纯函数派生，便于全 4 套色票单测校验）。 */
 internal data class LiquidTabLensPalette(
     /** 静止态柔和纯色雾丸底色（无描边、无投影、无渐变） */
     val indicatorFill: Color,
@@ -159,6 +162,17 @@ internal data class TabBarGeometry(
     val totalWidthPx: Float,
 )
 
+/** 内轨坐标系下的选中胶囊安全包围盒（严格钳制于 `[0, trackWidth] × [0, trackHeight]`）。 */
+internal data class TabPillBounds(
+    val leftPx: Float,
+    val topPx: Float,
+    val widthPx: Float,
+    val heightPx: Float,
+) {
+    val rightPx: Float get() = leftPx + widthPx
+    val bottomPx: Float get() = topPx + heightPx
+}
+
 /** 固定等宽液态透镜 Tab 栏纯数学计算核。 */
 internal object FloatingTabBarMath {
     /** 透镜速度拉伸上限（11%） */
@@ -166,6 +180,60 @@ internal object FloatingTabBarMath {
     const val STRETCH_PER_DP_PER_SEC = 0.00018f
     /** 拖拽越界橡皮筋最大槽位偏量 */
     const val DRAG_MAX_OVERSCROLL_SLOTS = 0.28f
+
+    /** 计算严格收敛于内轨边界且垂直居中的选中胶囊包围盒（避免缩放 pivot 偏移或侵入外圈 padding）。 */
+    fun computeClampedPillBounds(
+        lensCenterPx: Float,
+        lensWidthPx: Float,
+        trackWidthPx: Float,
+        trackHeightPx: Float,
+        scaleX: Float,
+        scaleY: Float,
+    ): TabPillBounds {
+        val safeTrackW = trackWidthPx.coerceAtLeast(1f)
+        val safeTrackH = trackHeightPx.coerceAtLeast(1f)
+        val scaledW = (lensWidthPx * scaleX.coerceAtLeast(0.5f))
+            .coerceIn(minOf(safeTrackH, safeTrackW), safeTrackW)
+        val scaledH = (safeTrackH * scaleY.coerceAtLeast(0.5f))
+            .coerceIn(safeTrackH * 0.85f, safeTrackH)
+        val left = (lensCenterPx - scaledW * 0.5f)
+            .coerceIn(0f, (safeTrackW - scaledW).coerceAtLeast(0f))
+        val top = (safeTrackH - scaledH) * 0.5f
+        return TabPillBounds(
+            leftPx = left,
+            topPx = top,
+            widthPx = scaledW,
+            heightPx = scaledH,
+        )
+    }
+
+    /** RTL 镜像：把原始内轨 X 坐标转换为从逻辑起点（index=0）量起的 X 坐标。 */
+    fun toTrackX(
+        rawTrackXPx: Float,
+        totalInnerWidthPx: Float,
+        isRtl: Boolean,
+    ): Float = if (isRtl) totalInnerWidthPx - rawTrackXPx else rawTrackXPx
+
+    /** RTL 镜像：将逻辑槽位下标映射到视觉槽位下标（从左到右 0..count-1）。 */
+    fun visualSlotIndex(
+        logicalIndex: Int,
+        count: Int,
+        isRtl: Boolean,
+    ): Int {
+        val maxIdx = (count - 1).coerceAtLeast(0)
+        return if (isRtl) (maxIdx - logicalIndex).coerceIn(0, maxIdx) else logicalIndex.coerceIn(0, maxIdx)
+    }
+
+    /** RTL 镜像：将逻辑连续进度映射到视觉连续进度（从左到右 0..count-1）。 */
+    fun visualProgress(
+        logicalProgress: Float,
+        count: Int,
+        isRtl: Boolean,
+    ): Float {
+        if (count <= 1) return 0f
+        val maxF = (count - 1).toFloat()
+        return if (isRtl) maxF - logicalProgress else logicalProgress
+    }
 
     fun smoothStep(value: Float): Float {
         val t = value.coerceIn(0f, 1f)
@@ -378,6 +446,7 @@ fun LinenFloatingTabBar(
     val lensPalette = remember(colors) { resolveLiquidTabLensPalette(colors) }
     val haptics = LocalLinenHaptics.current
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scope = rememberCoroutineScope()
 
     val effectiveMotionSpeed = rememberEffectiveMotionSpeed()
@@ -544,7 +613,7 @@ fun LinenFloatingTabBar(
         }
         val clamped = overscrollProgress.coerceIn(0f, maxIndex.toFloat())
         val overscroll = overscrollProgress - clamped
-        val overscrollPx = overscroll * slotWidthPx
+        val overscrollPx = (if (isRtl) -overscroll else overscroll) * slotWidthPx
         val maxShiftX = with(density) { DOCK_MAX_HORIZONTAL_SHIFT_DP.dp.toPx() }
         val maxShiftY = with(density) { DOCK_MAX_VERTICAL_FOLLOW_DP.dp.toPx() }
         val dampingPx = with(density) { DOCK_VERTICAL_DAMPING_DP.dp.toPx() }
@@ -620,7 +689,7 @@ fun LinenFloatingTabBar(
                     }
                 }
                 index == 0 -> {
-                    // 今日日历：先微蓄力下压 → 轻跃翻页式俏皮倾摆 → Q 弹回正
+                    // 首个 Tab 图标：先微蓄力下压 → 轻跃翻页式俏皮倾摆 → Q 弹回正
                     delightScaleX.snapTo(1.06f)
                     delightScaleY.snapTo(0.88f)
                     delightOffsetY.snapTo(-iconLiftUnitPx)
@@ -635,7 +704,7 @@ fun LinenFloatingTabBar(
                     }
                 }
                 else -> {
-                    // 课表网格：微收蓄力 → 饱满果冻脉冲舒展回正
+                    // 常规图标：微收蓄力 → 饱满果冻脉冲舒展回正
                     delightScaleX.snapTo(0.84f)
                     delightScaleY.snapTo(0.84f)
                     delightOffsetY.snapTo(-iconLiftUnitPx * 0.45f)
@@ -783,28 +852,28 @@ fun LinenFloatingTabBar(
                         Modifier.linenGlassSurface(
                             shape = CircleShape,
                             preset = LinenGlassPreset.FLOATING_DOCK,
-                            elevation = if (colors.isDark) 12.dp else 14.dp,
+                            elevation = if (colors.isDark) 10.dp else 12.dp,
                             extraOffsetProvider = { dockShift },
-                            shadowAmbientColor = if (colors.isDark) Color.Black.copy(alpha = 0.34f) else colors.shadowTint.copy(alpha = 0.055f),
-                            shadowSpotColor = if (colors.isDark) Color.Black.copy(alpha = 0.42f) else colors.shadowTint.copy(alpha = 0.095f),
+                            shadowAmbientColor = if (colors.isDark) Color.Black.copy(alpha = 0.28f) else colors.shadowTint.copy(alpha = 0.038f),
+                            shadowSpotColor = if (colors.isDark) Color.Black.copy(alpha = 0.36f) else colors.shadowTint.copy(alpha = 0.072f),
                         )
                     } else {
                         Modifier
                             .shadow(
-                                elevation = 10.dp,
+                                elevation = 8.dp,
                                 shape = CircleShape,
                                 clip = false,
-                                ambientColor = if (colors.isDark) Color.Black.copy(alpha = 0.28f) else colors.shadowTint.copy(alpha = 0.06f),
-                                spotColor = if (colors.isDark) Color.Black.copy(alpha = 0.34f) else colors.shadowTint.copy(alpha = 0.08f),
+                                ambientColor = if (colors.isDark) Color.Black.copy(alpha = 0.26f) else Color.Black.copy(alpha = 0.035f),
+                                spotColor = if (colors.isDark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.075f),
                             )
                             .background(
-                                colors.tabBarSurfaceTop.copy(alpha = if (colors.isDark) 0.94f else 0.96f),
+                                colors.tabBarSurfaceTop.copy(alpha = if (colors.isDark) 0.98f else 1f),
                                 CircleShape,
                             )
                     },
                 )
                 .then(
-                    if (!colors.isDark) {
+                    if (!colors.isDark && useGlassSurface) {
                         // 浅色玻璃托盘极微白玉凹槽衬底，把悬浮透镜柔和托起
                         Modifier.background(colors.shadowTint.copy(alpha = 0.018f), CircleShape)
                     } else {
@@ -816,17 +885,15 @@ fun LinenFloatingTabBar(
                         // 实时玻璃态由 FLOATING_DOCK 光学发丝边 + AGSL 亮源聚光主导，避免多层边框叠加变厚或发灰
                         Modifier
                     } else {
-                        Modifier
-                            .border(
-                                width = if (colors.isDark) 0.65.dp else 0.85.dp,
-                                color = colors.tabDockBorder,
-                                shape = CircleShape,
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                brush = dockTopSpecularBrush,
-                                shape = CircleShape,
-                            )
+                        Modifier.border(
+                            width = 0.5.dp,
+                            color = if (colors.isDark) {
+                                Color.White.copy(alpha = 0.07f)
+                            } else {
+                                Color.Black.copy(alpha = 0.065f)
+                            },
+                            shape = CircleShape,
+                        )
                     },
                 )
                 .onGloballyPositioned { coords ->
@@ -834,7 +901,7 @@ fun LinenFloatingTabBar(
                         latestOnBarTopPositioned?.invoke(coords.boundsInRoot().top)
                     }
                 }
-                .pointerInput(count, innerPadPx, slotWidthPx) {
+                .pointerInput(count, innerPadPx, slotWidthPx, isRtl) {
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -903,13 +970,15 @@ fun LinenFloatingTabBar(
                                     change.consume()
                                     val dt = (change.uptimeMillis - lastMoveTime).coerceAtLeast(1L)
                                     val rawVel = ((change.position.x - lastMove.x) * 1000f / dt) / density.density
-                                    dragVelocityDpPerSec = lerp(dragVelocityDpPerSec, rawVel, 0.35f)
+                                    val logicalVel = if (isRtl) -rawVel else rawVel
+                                    dragVelocityDpPerSec = lerp(dragVelocityDpPerSec, logicalVel, 0.35f)
                                     lastMove = change.position
                                     lastMoveTime = change.uptimeMillis
 
+                                    val logicalDeltaX = if (isRtl) -(change.position.x - dragStartX) else (change.position.x - dragStartX)
                                     val nextProgress = FloatingTabBarMath.dragProgressFromDelta(
                                         startProgress = dragStartProgress,
-                                        deltaXPx = change.position.x - dragStartX,
+                                        deltaXPx = logicalDeltaX,
                                         slotWidthPx = slotWidthPx,
                                         maxIndex = maxIndex,
                                     )
@@ -930,7 +999,8 @@ fun LinenFloatingTabBar(
                             }
                         } finally {
                             if (dragging) {
-                                val vx = velocityTracker.calculateVelocity().x
+                                val rawVx = velocityTracker.calculateVelocity().x
+                                val vx = if (isRtl) -rawVx else rawVx
                                 val finalTarget = if (completedCleanly) {
                                     FloatingTabBarMath.resolveDragTargetIndex(
                                         dragProgress = lastDragProgress,
@@ -987,7 +1057,11 @@ fun LinenFloatingTabBar(
                                     lastPos.x <= size.width + tapHorizontalTolerancePx
                                 if (!verticallyMoved && inVertical && inHorizontal) {
                                     val hitIndex = FloatingTabBarMath.resolveTapIndex(
-                                        touchXInTrackPx = lastPos.x - innerPadPx,
+                                        touchXInTrackPx = FloatingTabBarMath.toTrackX(
+                                            rawTrackXPx = lastPos.x - innerPadPx,
+                                            totalInnerWidthPx = totalInnerWidthPx,
+                                            isRtl = isRtl,
+                                        ),
                                         slotWidthPx = slotWidthPx,
                                         count = count,
                                     )
@@ -1005,6 +1079,9 @@ fun LinenFloatingTabBar(
             LiquidTabBarContentLayer(
                 items = items,
                 selectedIndex = clampedSelected,
+                isRtl = isRtl,
+                useGlassSurface = useGlassSurface,
+                isDark = colors.isDark,
                 slotWidthPx = slotWidthPx,
                 innerPadPx = innerPadPx,
                 iconBoxPx = iconBoxPx,
@@ -1044,6 +1121,9 @@ private fun currentVelocityDpPerSec(
 private fun LiquidTabBarContentLayer(
     items: List<LinenTabItem>,
     selectedIndex: Int,
+    isRtl: Boolean,
+    useGlassSurface: Boolean,
+    isDark: Boolean,
     slotWidthPx: Float,
     innerPadPx: Float,
     iconBoxPx: Float,
@@ -1066,7 +1146,8 @@ private fun LiquidTabBarContentLayer(
     val displayFontFamily = DisplayFontFamily
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val labelLayouts = remember(items, displayFontFamily, density.density, density.fontScale) {
+    val maxLabelWidthPx = (slotWidthPx - with(density) { 8.dp.toPx() }).roundToInt().coerceAtLeast(1)
+    val labelLayouts = remember(items, displayFontFamily, density.density, density.fontScale, maxLabelWidthPx) {
         val style = TextStyle(
             fontFamily = displayFontFamily,
             fontSize = 9.5.sp,
@@ -1080,20 +1161,22 @@ private fun LiquidTabBarContentLayer(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
+                constraints = Constraints(maxWidth = maxLabelWidthPx),
             )
         }
     }
     val outlinePainters = items.map { key(it.icon) { rememberVectorPainter(it.icon) } }
     val filledPainters = items.map { key(it.selectedIcon) { rememberVectorPainter(it.selectedIcon) } }
-    val lensPath = remember { Path() }
+    val tintCache = remember(count) { Array(count) { TabIconTintCache() } }
 
     Layout(
         modifier = modifier.drawWithCache {
             onDrawBehind {
                 if (count == 0) return@onDrawBehind
-                val p = progressProvider().coerceIn(0f, (count - 1).toFloat())
+                val logicalP = progressProvider().coerceIn(0f, (count - 1).toFloat())
+                val visualP = FloatingTabBarMath.visualProgress(logicalP, count, isRtl)
                 val geometry = FloatingTabBarMath.computeEqualSlotGeometry(
-                    progress = p,
+                    progress = visualP,
                     count = count,
                     slotWidthPx = slotWidthPx,
                 )
@@ -1102,43 +1185,83 @@ private fun LiquidTabBarContentLayer(
                 val scaleX = (stretchX * pressScale).coerceAtLeast(0.5f)
                 val scaleY = (FloatingTabBarMath.capsuleSquish(stretchX) * pressScale).coerceAtLeast(0.5f)
 
-                val lensW = geometry.lensWidthPx
                 val lensH = size.height
-                val halfScaledW = lensW * scaleX * 0.5f
-                val minCenter = (halfScaledW - innerPadPx).coerceAtMost(size.width * 0.5f)
-                val maxCenter = (size.width - halfScaledW + innerPadPx).coerceAtLeast(size.width * 0.5f)
-                val centerX = geometry.lensCenterPx.coerceIn(minCenter, maxCenter)
-                val lensRect = Rect(
-                    left = centerX - lensW * 0.5f,
-                    top = 0f,
-                    right = centerX + lensW * 0.5f,
-                    bottom = lensH,
+                val pillBounds = FloatingTabBarMath.computeClampedPillBounds(
+                    lensCenterPx = geometry.lensCenterPx,
+                    lensWidthPx = geometry.lensWidthPx,
+                    trackWidthPx = size.width,
+                    trackHeightPx = lensH,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
                 )
-                val pivot = Offset(centerX, lensH * 0.5f)
-                val cornerR = lensH * 0.5f
+                val cornerR = pillBounds.heightPx * 0.5f
 
-                // 1. 极简柔和纯色同心胶囊滑块（零描边、零投影、零 AGSL 棱镜；按压/拖拽微提亮）
+                // 1. 极简柔和纯色同心胶囊滑块（玻璃模式下叠加顶部晶质光泽与 45° 菲涅尔高光棱）
                 val indicatorColor = lerpColor(
                     palette.indicatorFill,
                     palette.indicatorActiveFill,
                     lensActivityProvider().coerceIn(0f, 1f),
                 )
-                withTransform({
-                    translate(pivot.x, pivot.y)
-                    scale(scaleX, scaleY)
-                    translate(-pivot.x, -pivot.y)
-                }) {
-                    lensPath.reset()
-                    lensPath.addRoundRect(
-                        RoundRect(rect = lensRect, cornerRadius = CornerRadius(cornerR, cornerR)),
+                val pillTopLeft = Offset(pillBounds.leftPx, pillBounds.topPx)
+                val pillSize = Size(pillBounds.widthPx, pillBounds.heightPx)
+                val pillCorner = CornerRadius(cornerR, cornerR)
+                drawRoundRect(
+                    color = indicatorColor,
+                    topLeft = pillTopLeft,
+                    size = pillSize,
+                    cornerRadius = pillCorner,
+                )
+                if (useGlassSurface) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.00f to Color.White.copy(alpha = if (isDark) 0.045f else 0.36f),
+                                0.65f to Color.Transparent,
+                                1.00f to Color.Transparent,
+                            ),
+                            startY = pillBounds.topPx,
+                            endY = pillBounds.bottomPx,
+                        ),
+                        topLeft = pillTopLeft,
+                        size = pillSize,
+                        cornerRadius = pillCorner,
                     )
-                    drawPath(lensPath, color = indicatorColor)
+                    val rimWidthPx = (if (isDark) 0.55.dp else 0.65.dp).toPx()
+                    val halfRim = rimWidthPx * 0.5f
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            colorStops = if (isDark) {
+                                arrayOf(
+                                    0.00f to Color.White.copy(alpha = 0.22f),
+                                    0.50f to Color.White.copy(alpha = 0.03f),
+                                    1.00f to Color.White.copy(alpha = 0.11f),
+                                )
+                            } else {
+                                arrayOf(
+                                    0.00f to Color.White.copy(alpha = 0.82f),
+                                    0.50f to Color.White.copy(alpha = 0.12f),
+                                    1.00f to Color.White.copy(alpha = 0.48f),
+                                )
+                            },
+                            start = pillTopLeft,
+                            end = Offset(pillBounds.rightPx, pillBounds.bottomPx),
+                        ),
+                        topLeft = Offset(pillBounds.leftPx + halfRim, pillBounds.topPx + halfRim),
+                        size = Size(
+                            (pillBounds.widthPx - rimWidthPx).coerceAtLeast(0f),
+                            (pillBounds.heightPx - rimWidthPx).coerceAtLeast(0f),
+                        ),
+                        cornerRadius = CornerRadius(
+                            (cornerR - halfRim).coerceAtLeast(0f),
+                            (cornerR - halfRim).coerceAtLeast(0f),
+                        ),
+                        style = Stroke(width = rimWidthPx),
+                    )
                 }
 
                 // 2. 固定等宽槽位的精简排版：未选中仅居中显示图标，选中态图标柔和上抬并浮出精致小标签
-                val visualHalfW = lensW * scaleX * 0.5f
-                val pillLeft = centerX - visualHalfW
-                val pillRight = centerX + visualHalfW
+                val pillLeft = pillBounds.leftPx
+                val pillRight = pillBounds.rightPx
                 val delightTarget = delightIndexProvider()
                 val delightScaleXVal = delightScaleXProvider()
                 val delightScaleYVal = delightScaleYProvider()
@@ -1146,7 +1269,7 @@ private fun LiquidTabBarContentLayer(
                 val delightRotVal = delightRotationProvider()
 
                 for (i in 0 until count) {
-                    val slot = geometry.slots[i]
+                    val slot = geometry.slots[FloatingTabBarMath.visualSlotIndex(i, count, isRtl)]
                     val layout = labelLayouts[i]
                     val overlap = FloatingTabBarMath.itemOverlapRatio(
                         itemCenterX = slot.centerPx,
@@ -1173,9 +1296,10 @@ private fun LiquidTabBarContentLayer(
                     val iconLeft = slot.centerPx - iconBoxPx * 0.5f
 
                     val itemAlpha = lerp(0.76f, 1f, blend)
+                    val resolvedFilter = tintCache[i].resolve(fgColor)
                     drawTabIcon(
                         painter = outlinePainters[i],
-                        tint = fgColor,
+                        colorFilter = resolvedFilter,
                         alpha = (1f - blend) * itemAlpha,
                         left = iconLeft,
                         top = iconTop,
@@ -1187,7 +1311,7 @@ private fun LiquidTabBarContentLayer(
                     )
                     drawTabIcon(
                         painter = filledPainters[i],
-                        tint = fgColor,
+                        colorFilter = resolvedFilter,
                         alpha = blend * itemAlpha,
                         left = iconLeft,
                         top = iconTop,
@@ -1248,9 +1372,23 @@ private fun LiquidTabBarContentLayer(
     }
 }
 
+private class TabIconTintCache {
+    private var lastColor: Color = Color.Unspecified
+    private var cachedFilter: ColorFilter? = null
+
+    fun resolve(color: Color): ColorFilter {
+        val existing = cachedFilter
+        if (existing != null && lastColor == color) return existing
+        return ColorFilter.tint(color).also {
+            lastColor = color
+            cachedFilter = it
+        }
+    }
+}
+
 private fun DrawScope.drawTabIcon(
     painter: VectorPainter,
-    tint: Color,
+    colorFilter: ColorFilter,
     alpha: Float,
     left: Float,
     top: Float,
@@ -1272,7 +1410,7 @@ private fun DrawScope.drawTabIcon(
             draw(
                 size = Size(boxSize, boxSize),
                 alpha = alpha,
-                colorFilter = ColorFilter.tint(tint),
+                colorFilter = colorFilter,
             )
         }
     }

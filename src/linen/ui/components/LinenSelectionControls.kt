@@ -66,7 +66,7 @@ fun LinenCheckbox(
 
     val bgColor by animateLinenColorAsState(
         targetValue = when {
-            checked && enabled -> colors.cobalt
+            checked && enabled -> colors.cobaltFill
             checked -> colors.tertiary
             else -> Color.Transparent
         },

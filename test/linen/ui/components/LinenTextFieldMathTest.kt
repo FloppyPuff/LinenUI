@@ -25,4 +25,11 @@ class LinenTextFieldMathTest {
         assertTrue(LinenTextFieldMath.isOverLimit(21, 20))
         assertFalse(LinenTextFieldMath.isOverLimit(20, 20))
     }
+
+    @Test
+    fun `clampToMaxLength does not split emoji surrogate pairs`() {
+        val sample = "a😀b"
+        assertEquals("a", LinenTextFieldMath.clampToMaxLength(sample, 2))
+        assertEquals("a😀", LinenTextFieldMath.clampToMaxLength(sample, 3))
+    }
 }

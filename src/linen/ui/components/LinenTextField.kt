@@ -41,7 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -54,6 +56,7 @@ import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LinenMotion
 import linen.ui.theme.LinenUiFont
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.LocalLinenStrings
 import linen.ui.theme.animateLinenColorAsState
 import linen.ui.theme.rememberReducedMotion
 
@@ -61,12 +64,20 @@ import linen.ui.theme.rememberReducedMotion
  * 纯 JVM 可测的输入框字数计数与截断逻辑。
  */
 object LinenTextFieldMath {
-    fun clampToMaxLength(input: String, maxLength: Int?): String =
-        if (maxLength != null && maxLength >= 0 && input.length > maxLength) {
-            input.substring(0, maxLength)
-        } else {
-            input
+    /**
+     * 按字符数安全截断：避免切断 UTF-16 代理对（如 Emoji）产生孤立半角替代符 ``。
+     */
+    fun clampToMaxLength(input: String, maxLength: Int?): String {
+        if (maxLength == null || maxLength < 0 || input.length <= maxLength) return input
+        var end = maxLength
+        if (end > 0 && end < input.length &&
+            Character.isHighSurrogate(input[end - 1]) &&
+            Character.isLowSurrogate(input[end])
+        ) {
+            end -= 1
         }
+        return input.substring(0, end)
+    }
 
     fun formatCounter(length: Int, maxLength: Int?): String? =
         if (maxLength != null && maxLength > 0) "${length.coerceAtLeast(0)} / $maxLength" else null
@@ -103,6 +114,7 @@ fun LinenTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
     val reducedMotion = rememberReducedMotion()
     val speed = rememberEffectiveMotionSpeed()
@@ -121,15 +133,14 @@ fun LinenTextField(
         !enabled -> Color.Transparent
         hasError -> colors.danger
         focused -> colors.cobalt
-        colors.isDark -> colors.borderControl
-        else -> colors.hairline
+        else -> Color.Transparent
     }
     val animatedBorder by animateLinenColorAsState(
         targetValue = targetBorder,
         spatial = LinenMotion.Spatial.Micro,
         label = "fieldBorder",
     )
-    val borderWidth = if (focused || hasError) 1.25.dp else 0.75.dp
+    val borderWidth = if (focused || hasError) 1.5.dp else 0.dp
     val visualTransformation = if (isPassword && !passwordVisible) {
         PasswordVisualTransformation()
     } else {
@@ -155,6 +166,23 @@ fun LinenTextField(
             )
         }
 
+        val effectiveKeyboardOptions = if (isPassword && keyboardOptions == KeyboardOptions.Default) {
+            KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+            )
+        } else if (isPassword) {
+            keyboardOptions.copy(
+                keyboardType = if (keyboardOptions.keyboardType == KeyboardType.Text || keyboardOptions.keyboardType == KeyboardType.Unspecified) {
+                    KeyboardType.Password
+                } else {
+                    keyboardOptions.keyboardType
+                },
+                autoCorrectEnabled = false,
+            )
+        } else {
+            keyboardOptions
+        }
         BasicTextField(
             value = value,
             onValueChange = { incoming ->
@@ -165,9 +193,10 @@ fun LinenTextField(
             singleLine = singleLine,
             maxLines = maxLines,
             interactionSource = interactionSource,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = effectiveKeyboardOptions,
             keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
+            modifier = if (isPassword && !passwordVisible) Modifier.semantics { password() } else Modifier,
             textStyle = LinenCobaltTypography.field.copy(
                 fontFamily = LinenUiFont,
                 color = if (enabled) colors.ink else colors.tertiary,
@@ -227,7 +256,7 @@ fun LinenTextField(
                                     passwordVisible = !passwordVisible
                                 }
                                 .semantics {
-                                    contentDescription = if (passwordVisible) "隐藏密码" else "显示密码"
+                                    contentDescription = if (passwordVisible) strings.hidePassword else strings.showPassword
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -267,7 +296,7 @@ fun LinenTextField(
                                             haptics.tick()
                                             onValueChange("")
                                         }
-                                        .semantics { contentDescription = "清除输入" },
+                                        .semantics { contentDescription = strings.clearInput },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -331,11 +360,13 @@ fun LinenSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "搜索…",
+    placeholder: String? = null,
     onSearch: ((String) -> Unit)? = null,
     enabled: Boolean = true,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
+    val resolvedPlaceholder = placeholder ?: strings.searchPlaceholder
     val haptics = LocalLinenHaptics.current
     val reducedMotion = rememberReducedMotion()
     val speed = rememberEffectiveMotionSpeed()
@@ -352,14 +383,15 @@ fun LinenSearchBar(
         glassButtonsEnabled = LocalGlassButtonsEnabled.current,
     )
     val animatedBorder by animateLinenColorAsState(
-        targetValue = when {
-            focused -> colors.cobalt
-            colors.isDark -> colors.borderControl
-            else -> colors.hairline
-        },
+        targetValue = if (focused) colors.cobalt else Color.Transparent,
         spatial = LinenMotion.Spatial.Micro,
         label = "searchBorder",
     )
+    val searchFill = when {
+        LocalOnCardSurface.current -> colors.well
+        !colors.isDark -> colors.bgPressed.copy(alpha = 0.72f)
+        else -> colors.fieldFill
+    }
     val surfaceModifier = if (glassMode == ButtonGlassMode.REALTIME_GLASS) {
         Modifier.linenGlassSurface(
             shape = shape,
@@ -369,8 +401,14 @@ fun LinenSearchBar(
     } else {
         Modifier
             .clip(shape)
-            .background(if (LocalOnCardSurface.current) colors.well else colors.fieldFill, shape)
-            .border(if (focused) 1.25.dp else 0.75.dp, animatedBorder, shape)
+            .background(searchFill, shape)
+            .then(
+                if (animatedBorder.alpha > 0.001f) {
+                    Modifier.border(1.5.dp, animatedBorder, shape)
+                } else {
+                    Modifier
+                },
+            )
     }
 
     BasicTextField(
@@ -406,7 +444,7 @@ fun LinenSearchBar(
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isEmpty()) {
                         Text(
-                            text = placeholder,
+                            text = resolvedPlaceholder,
                             color = colors.tertiary,
                             style = LinenCobaltTypography.field.copy(fontFamily = LinenUiFont),
                             maxLines = 1,
@@ -429,7 +467,7 @@ fun LinenSearchBar(
                                 haptics.tick()
                                 onQueryChange("")
                             }
-                            .semantics { contentDescription = "清空搜索" },
+                            .semantics { contentDescription = strings.clearSearch },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

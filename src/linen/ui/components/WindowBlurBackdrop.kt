@@ -12,9 +12,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
@@ -66,11 +68,11 @@ private suspend fun captureBlurredWindowBackdropInternal(
     }.getOrNull() ?: return null
 
     val srcRect = android.graphics.Rect(0, 0, width, height)
+    // AtomicBoolean guarantees exactly one owner recycles or consumes `dest` across main/callback threads.
+    val ownershipTaken = AtomicBoolean(false)
     val copied = suspendCancellableCoroutine<Boolean> { continuation ->
-        var cancelled = false
         val listener = PixelCopy.OnPixelCopyFinishedListener { result ->
-            if (cancelled) {
-                runCatching { dest.recycle() }
+            if (!ownershipTaken.compareAndSet(false, true)) {
                 return@OnPixelCopyFinishedListener
             }
             if (continuation.isActive) {
@@ -80,20 +82,24 @@ private suspend fun captureBlurredWindowBackdropInternal(
             }
         }
         continuation.invokeOnCancellation {
-            cancelled = true
+            if (ownershipTaken.compareAndSet(false, true)) {
+                runCatching { dest.recycle() }
+            }
         }
         runCatching {
             PixelCopy.request(window, srcRect, dest, listener, MainPixelCopyHandler)
         }.onFailure {
-            if (continuation.isActive) {
-                continuation.resume(false)
-            } else {
-                runCatching { dest.recycle() }
+            if (ownershipTaken.compareAndSet(false, true)) {
+                if (continuation.isActive) {
+                    continuation.resume(false)
+                } else {
+                    runCatching { dest.recycle() }
+                }
             }
         }
     }
     if (!copied) {
-        runCatching { dest.recycle() }
+        if (!dest.isRecycled) runCatching { dest.recycle() }
         return null
     }
 
@@ -158,6 +164,7 @@ private suspend fun blurBitmapToBackdrop(
         }
         val pixels = IntArray(targetW * targetH)
         working.getPixels(pixels, 0, targetW, 0, 0, targetW, targetH)
+        if (!coroutineContext.isActive) return@withContext null
         val blurredPixels = FastBitmapBlur.blurArgbPixels(
             pixels = pixels,
             width = targetW,
@@ -165,8 +172,13 @@ private suspend fun blurBitmapToBackdrop(
             radius = blurRadius,
             passes = passes,
         )
+        if (!coroutineContext.isActive) return@withContext null
         val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
         output.setPixels(blurredPixels, 0, targetW, 0, 0, targetW, targetH)
+        if (!coroutineContext.isActive) {
+            runCatching { output.recycle() }
+            return@withContext null
+        }
         output.asImageBitmap()
     } catch (_: Throwable) {
         null

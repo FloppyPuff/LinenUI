@@ -1,6 +1,6 @@
 # LinenUI — Soft Airy Bento UI / 实时玻璃 / 触感 / 无缝物理动效源码套件
 
-> 从 Cadence (`app.cadence.android`, v1.13.6) 完整抽离并深度打磨的纯净 Jetpack Compose 模板套件（Template Kit）：**零业务耦合、零 `material-icons-extended` 依赖、全 6 套色票 WCAG AA 对比度达标、内置冷却防连震触感引擎、自带 23 套纯 JVM 回归单测、附带 `:gallery` 演示模块、开箱即用**。
+> 从 Cadence (`app.cadence.android`, v1.13.6) 完整抽离并深度打磨的纯净 Jetpack Compose 模板套件（Template Kit）：**零业务耦合、零 `material-icons-extended` 依赖、2 套精品配色（系统级 iOS/ColorOS 经典 + 北欧圣诞）全 4 套色票 WCAG AA 对比度达标、全库 `Modifier.composed {}` 清零、内置冷却防连震触感引擎、支持 `LocalLinenStrings` 中英文切换、自带 26 套纯 JVM 回归单测（183 项用例）、附带 `:gallery` 演示模块与 `@Preview` 套件、开箱即用**。
 
 ---
 
@@ -18,13 +18,13 @@ LinenUI/
 │   ├── space_grotesk.ttf
 │   ├── space_grotesk_bold.ttf
 │   └── google_sans_flex.ttf
-├── src/linen/ui/                      # 39 个纯净 Kotlin 源文件（默认包名 linen.ui）
-│   ├── theme/                         # 三套明暗配色 Token（雾紫/黑白/圣诞）、双字体、连续圆角（Squircle）、双轨物理动效中枢 LinenMotion、16 色莫兰迪色板
+├── src/linen/ui/                      # 57 个纯净模块化 Kotlin 源文件（默认包名 linen.ui）
+│   ├── theme/                         # 两套明暗配色 Token（系统级经典 CLASSIC / 圣诞 CHRISTMAS）、双字体、连续圆角（Squircle）、双轨物理动效中枢 LinenMotion、6 色矿物色板、多语言 LinenStrings
 │   ├── haptics/                       # 7 种语义触感引擎 LinenHaptics（TICK / SEGMENT / CLICK / CONFIRM / REJECT / MENU_OPEN / HOVER_TICK）
-│   ├── motion/                        # ColorOS 级共享容器变形引擎、景深模糊、锚点注册表、并发保护、预测返回速率采样、通用 Key 工厂
-│   ├── navigation/                    # 悬浮底栏与 HorizontalPager 连续进度映射及防竞态闸门（TabPagerProgressMapping / TapSwitchDriveGate）
-│   └── components/                    # 实时玻璃背景引擎与两段式渐进边缘模糊、玻璃/卵石按钮、57 枚线性图标集、悬浮玻璃底栏、液态分段胶囊、月历日期选择器、滚轮时间选择器、抽屉、弹窗、Toast、果冻交互、滑块、开关、飘雪氛围层、纯 Kotlin 快速模糊等
-└── test/linen/ui/                     # 18 份纯 JVM 单元测试（不依赖 Android 真机/Robolectric）
+│   ├── motion/                        # ColorOS 级共享容器变形引擎（拆分为 Session / Controller / Host）、景深模糊、锚点注册表、并发保护、预测返回速率采样、通用 Key 工厂
+│   ├── navigation/                    # 悬浮底栏与 HorizontalPager 连续进度映射、防竞态闸门、rememberLinenTabPagerSync 与 linenTabPagerTransition
+│   └── components/                    # 实时玻璃背景引擎（Backdrop / Surface / ProgressiveEdge / Scrim 模块化拆分）、顶栏模块、玻璃/卵石按钮、57 枚线性图标集与通用导航图标、支持 RTL 的悬浮玻璃底栏、液态分段胶囊、月历日期选择器、滚轮时间选择器、抽屉、弹窗、Toast、果冻交互、滑块、开关、输入框、搜索栏、芯片、骨架屏、进度条、选择控件、飘雪氛围层、纯 Kotlin 快速模糊等
+└── test/linen/ui/                     # 26 份纯 JVM 单元测试（183 项用例，不依赖 Android 真机/Robolectric）
 ```
 
 ---
@@ -42,7 +42,9 @@ LinenUI/
   - `androidx.compose.material3:material3`
   - `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2+`
 - **单测依赖**：`junit:junit:4.13.2`、`org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2+`
-- **Manifest 建议**：在 `<application>` 与主 `<activity>` 添加 `android:enableOnBackInvokedCallback="true"` 以启用系统 2D 预测性返回。
+- **Manifest 必备/建议**：
+  - `<uses-permission android:name="android.permission.VIBRATE" />`（**必需**，否则源码拷贝接入后触感引擎将全静默）
+  - 在 `<application>` 与主 `<activity>` 添加 `android:enableOnBackInvokedCallback="true"` 以启用系统 2D 预测性返回。
 
 ---
 
@@ -82,17 +84,18 @@ Get-ChildItem "$AppRoot\app\src\main\java\$PkgPath\ui","$AppRoot\app\src\test\ja
 
 ## 4. 最小根壳用法示例
 
-`LinenCobaltTheme` 已内置提供 `LocalLinenColors`、`LocalColorScheme`、`LocalDisplayFontFamily`、`LocalLinenTypography`、`LocalReducedMotion`、`LocalMotionSpeedPreset`、`LocalGlassBlurEnabled`、`LocalGlassButtonsEnabled`、`LocalLinenHaptics` 与 `LocalOverscrollFactory provides null`，无需在外层重复包一层 `CompositionLocalProvider`：
+`LinenCobaltTheme` 已内置提供 `LocalLinenColors`、`LocalColorScheme`、`LocalDisplayFontFamily`、`LocalLinenTypography`、`LocalLinenStrings`、`LocalReducedMotion`、`LocalMotionSpeedPreset`、`LocalGlassBlurEnabled`、`LocalGlassButtonsEnabled`、`LocalLinenHaptics` 与 `LocalOverscrollFactory provides null`，无需在外层重复包一层 `CompositionLocalProvider`：
 
 ```kotlin
 LinenCobaltTheme(
     themeMode = LinenThemeMode.SYSTEM,
-    colorScheme = LinenColorScheme.SOFT_BENTO, // 可选 PURE_MONO / CHRISTMAS
+    colorScheme = LinenColorScheme.CLASSIC, // 可选 CHRISTMAS
     displayFont = LinenDisplayFont.SPACE_GROTESK, // 可选 GOOGLE_SANS_FLEX
     hapticsEnabled = true,
     motionSpeed = MotionSpeedPreset.SMOOTH, // 可选 SNAPPY / ELEGANT
     glassBlurEnabled = true,
     glassButtonsEnabled = true,
+    strings = LinenStrings.Chinese, // 可选 LinenStrings.English
 ) {
     val glassBackdrop = rememberLinenGlassBackdropState()
     // 兄弟节点分层：底层内容挂 Modifier.linenGlassSource(glassBackdrop)，
@@ -100,7 +103,7 @@ LinenCobaltTheme(
 }
 ```
 
-详细视觉 Token、三套配色、实时玻璃分层约束、按钮三态降级、3 层 Z 轴容器接法与 120Hz 性能红线，请阅读同目录的 [DESIGN.md](./DESIGN.md)。
+详细视觉 Token、两套配色、实时玻璃分层约束、按钮三态降级、3 层 Z 轴容器接法与 120Hz 性能红线，请阅读同目录的 [DESIGN.md](./DESIGN.md)。
 
 ---
 
@@ -111,13 +114,15 @@ LinenCobaltTheme(
 ```powershell
 # 使用 Android Studio 自带 JBR（勿用 IDEA JBR）
 $env:JAVA_HOME = 'D:\Software\Common\AS\jbr'
-$gradle = "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.8.1-bin\a2l6ltp3k1vth6lwipzm5p2jp\gradle-9.8.1\bin\gradle.bat"
 
-# 1. 跑全部 23 套纯 JVM 单测
-& $gradle testDebugUnitTest
+# 1. 跑全部 26 套纯 JVM 单测（183 项用例）
+.\gradlew.bat testDebugUnitTest
 
-# 2. 构建 Gallery 演示 App
-& $gradle :gallery:assembleDebug
+# 2. 构建 Gallery 演示 App（含 @Preview 套件）
+.\gradlew.bat :gallery:assembleDebug
+
+# 3. 发布 Release AAR + Sources 到本地 Maven 仓库（io.github.floppypuff:linen-ui:1.0.0）
+.\gradlew.bat publishToMavenLocal
 ```
 
 ## 6. 开源协议

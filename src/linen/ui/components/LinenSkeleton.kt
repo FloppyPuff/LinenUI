@@ -18,15 +18,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import linen.ui.theme.ContinuousRoundedCornerShape
@@ -34,9 +37,13 @@ import linen.ui.theme.LinenCobaltRadius
 import linen.ui.theme.LocalLinenColors
 import linen.ui.theme.rememberReducedMotion
 
+/** 卡片内多个骨架块共享单一动画时钟，避免每个占位块各启一条 `InfiniteTransition`。 */
+private val LocalSharedShimmerPhase = compositionLocalOf<State<Float>?> { null }
+
 /**
  * 120Hz 绘制期柔和微光骨架屏修饰符（`Modifier.linenShimmer`）：
- * - 在 `drawBehind` 阶段推进渐变光带，零重组零离屏层；
+ * - 在 `drawWithCache` 预缓存渐变光带 `Brush`，`onDrawBehind` 仅做 `translate` 平移绘制，零重组、零逐帧分配；
+ * - 若位于 [LinenSkeletonCard] 等共享时钟作用域内，自动复用父级单一 `InfiniteTransition`；
  * - 开启系统「移除动画」时自动退化为静止柔和底色。
  */
 @Composable
@@ -45,7 +52,7 @@ fun Modifier.linenShimmer(
 ): Modifier {
     val colors = LocalLinenColors.current
     val reducedMotion = rememberReducedMotion()
-    val baseColor = if (colors.isDark) colors.well else colors.well
+    val baseColor = colors.well
     val highlightColor = if (colors.isDark) {
         Color.White.copy(alpha = 0.08f)
     } else {
@@ -58,8 +65,8 @@ fun Modifier.linenShimmer(
             .background(baseColor, shape)
     }
 
-    val transition = rememberInfiniteTransition(label = "linenShimmer")
-    val phase by transition.animateFloat(
+    val sharedPhase = LocalSharedShimmerPhase.current
+    val phaseState = sharedPhase ?: rememberInfiniteTransition(label = "linenShimmer").animateFloat(
         initialValue = -1f,
         targetValue = 2f,
         animationSpec = infiniteRepeatable(
@@ -71,17 +78,21 @@ fun Modifier.linenShimmer(
 
     return this
         .clip(shape)
-        .drawBehind {
-            drawRect(color = baseColor)
+        .drawWithCache {
             val width = size.width.coerceAtLeast(1f)
             val band = width * 0.65f
-            val startX = width * phase - band
             val brush = Brush.linearGradient(
                 colors = listOf(Color.Transparent, highlightColor, Color.Transparent),
-                start = Offset(startX, 0f),
-                end = Offset(startX + band, size.height * 0.25f),
+                start = Offset.Zero,
+                end = Offset(band, size.height * 0.25f),
             )
-            drawRect(brush = brush)
+            onDrawBehind {
+                drawRect(color = baseColor)
+                val startX = width * phaseState.value - band
+                translate(left = startX) {
+                    drawRect(brush = brush)
+                }
+            }
         }
 }
 
@@ -114,37 +125,51 @@ fun LinenSkeletonCard(
     showAvatar: Boolean = true,
 ) {
     val colors = LocalLinenColors.current
+    val reducedMotion = rememberReducedMotion()
     val shape = LinenCobaltRadius.CardShape
+    val sharedPhase = if (reducedMotion) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "linenSkeletonCard").animateFloat(
+            initialValue = -1f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1_350, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "cardShimmerPhase",
+        )
+    }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.card, shape)
-            .border(0.75.dp, colors.hairline, shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    CompositionLocalProvider(LocalSharedShimmerPhase provides sharedPhase) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .linenBentoCardSurface(shape = shape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (showAvatar) {
-                LinenSkeletonBox(
-                    modifier = Modifier.size(38.dp),
-                    shape = CircleShape,
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.48f), height = 14.dp)
-                LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.74f), height = 11.dp)
+                if (showAvatar) {
+                    LinenSkeletonBox(
+                        modifier = Modifier.size(38.dp),
+                        shape = CircleShape,
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.48f), height = 14.dp)
+                    LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.74f), height = 11.dp)
+                }
             }
+            LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.92f), height = 12.dp)
+            LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.62f), height = 12.dp)
         }
-        LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.92f), height = 12.dp)
-        LinenSkeletonLine(modifier = Modifier.fillMaxWidth(0.62f), height = 12.dp)
     }
 }

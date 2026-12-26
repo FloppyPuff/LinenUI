@@ -5,6 +5,9 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.input.pointer.PointerEvent
@@ -99,10 +102,10 @@ private class MotionPressScaleNode(
     private var tiltAnim: Animatable<Float, AnimationVector1D>? = null
 
     private var isPressed = false
-    private var currentScale = 1f
-    private var currentTilt = 0f
-    private var tiltNx = 0f
-    private var tiltNy = 0f
+    private var currentScale by mutableFloatStateOf(1f)
+    private var currentTilt by mutableFloatStateOf(0f)
+    private var tiltNx by mutableFloatStateOf(0f)
+    private var tiltNy by mutableFloatStateOf(0f)
     private var lastSize = IntSize.Zero
 
     private val layerBlock: GraphicsLayerScope.() -> Unit = {

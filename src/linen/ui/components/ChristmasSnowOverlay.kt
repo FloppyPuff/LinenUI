@@ -63,7 +63,7 @@ enum class ChristmasSnowLayer {
  * 双层夹心飘雪共享时钟与微风场控制器：
  * - 前/背景两层共用同一帧循环与同一风场状态，杜绝重复驱动；
  * - 切 Tab 横向滑动时自动给共享微风场施加柔和反向惯性推力；
- * - 停留在高密度「课表」页时适度收敛网格主体区密度，顶部留白区保留完整雪幕氛围。
+ * - 停留在高密度信息页（由 `calmTabIndex` 指定）时适度收敛网格主体区密度，顶部留白区保留完整雪幕氛围。
  */
 @Stable
 class ChristmasSnowController internal constructor() {
@@ -73,7 +73,7 @@ class ChristmasSnowController internal constructor() {
         internal set
     var windOffsetDp by mutableFloatStateOf(0f)
         internal set
-    var scheduleCalmFactor by mutableFloatStateOf(0f)
+    var calmFactor by mutableFloatStateOf(0f)
         internal set
 }
 
@@ -81,7 +81,7 @@ class ChristmasSnowController internal constructor() {
 fun rememberChristmasSnowController(
     enabled: Boolean,
     horizontalPageProvider: () -> Float,
-    scheduleTabIndex: Int = 1,
+    calmTabIndex: Int = -1,
 ): ChristmasSnowController {
     val reducedMotion = rememberReducedMotion()
     val speedPreset = rememberEffectiveMotionSpeed()
@@ -98,7 +98,7 @@ fun rememberChristmasSnowController(
         MotionSpeedPreset.ELEGANT -> 0.78f
     }
 
-    LaunchedEffect(active, lifecycleOwner, speedFactor) {
+    LaunchedEffect(active, lifecycleOwner, speedFactor, calmTabIndex) {
         if (!active) return@LaunchedEffect
         var lastPage = horizontalPageProvider()
         var windVelocityDp = 0f
@@ -121,8 +121,12 @@ fun rememberChristmasSnowController(
                 windVelocityDp *= exp(-2.6f * dt)
                 controller.windOffsetDp += windVelocityDp * dt
 
-                val distToSchedule = abs(currentPage - scheduleTabIndex.toFloat())
-                controller.scheduleCalmFactor = (1f - distToSchedule).coerceIn(0f, 1f)
+                controller.calmFactor = if (calmTabIndex >= 0) {
+                    val distToCalmTab = abs(currentPage - calmTabIndex.toFloat())
+                    (1f - distToCalmTab).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
             }
         }
     }
@@ -162,7 +166,7 @@ fun ChristmasSnowField(
         val t = controller.elapsedSeconds
         val pxPerDp = density.density
         val windImpulse = controller.windOffsetDp * pxPerDp
-        val scheduleCalm = controller.scheduleCalmFactor
+        val calmFactor = controller.calmFactor
         val w = size.width
         val h = size.height
         if (w <= 1f || h <= 1f) return@Canvas
@@ -191,8 +195,8 @@ fun ChristmasSnowField(
 
             // 深色模式跳过前景锐利纯白微粒，彻底避免落入暗卡文字区被误认为标点噪点
             if (isDark && p.kind == SnowSpriteKind.PURE_WHITE_MICRO) continue
-            // 浅色课表顶栏轻雪幕：仅在浅色 + 课表页活跃时平滑浮现，零触碰课程区
-            if (p.headerCurtainOnly && (isDark || scheduleCalm <= 0.01f)) continue
+            // 浅色降噪页顶栏轻雪幕：仅在浅色 + 降噪页活跃时平滑浮现，零触碰主体卡片区
+            if (p.headerCurtainOnly && (isDark || calmFactor <= 0.01f)) continue
 
             val fallSpeedPx = p.fallSpeedDp * pxPerDp
             val y = if (p.headerCurtainOnly) {
@@ -201,7 +205,7 @@ fun ChristmasSnowField(
                 ((p.startY * spanH + t * fallSpeedPx) % spanH) - pad
             }
 
-            // 浅色前景纯白微粒限定在底部深墨绿胶囊区间内渐现，绝不触碰中部课程卡片
+            // 浅色前景纯白微粒限定在底部深色胶囊区间内渐现，绝不触碰中部内容卡片
             val dockZoneFade = if (p.kind == SnowSpriteKind.PURE_WHITE_MICRO) {
                 if (y <= dockBandTopY) continue
                 ((y - dockBandTopY) / dockFadeInSpan).coerceIn(0f, 1f)
@@ -209,12 +213,12 @@ fun ChristmasSnowField(
                 1f
             }
 
-            // 课表页适度降噪（网格主体区略降密度，顶部留白区保持完整雪幕感）
+            // 高密度降噪页适度降噪（网格主体区略降密度，顶部留白区保持完整雪幕感）
             val inTopHeaderBand = y < headerBandLimit
-            val scheduleWeight = when {
-                p.headerCurtainOnly -> scheduleCalm
+            val calmWeight = when {
+                p.headerCurtainOnly -> calmFactor
                 layer == ChristmasSnowLayer.BACKGROUND && p.calmOnSchedule && !inTopHeaderBand ->
-                    (1f - scheduleCalm * 0.48f).coerceIn(0.52f, 1f)
+                    (1f - calmFactor * 0.48f).coerceIn(0.52f, 1f)
                 else -> 1f
             }
 
@@ -222,7 +226,7 @@ fun ChristmasSnowField(
             val breezeShift = (globalBreezePx + windImpulse) * p.depth
             val x = ((p.startX * w + localSwayPx + breezeShift) % w + w) % w
 
-            // 逐粒子上下柔和渐隐（底部纯白微粒在最底缘 22dp 淡出；顶栏轻雪幕在进入课程网格前淡出）
+            // 逐粒子上下柔和渐隐（底部纯白微粒在最底缘 22dp 淡出；顶栏轻雪幕在进入主体区前淡出）
             val edgeFade = if (p.headerCurtainOnly) {
                 val topIn = ((y + curtainPad) / headerTopFadeIn).coerceIn(0f, 1f)
                 val bottomOut = if (y > headerCurtainFadeOutTop) {
@@ -244,7 +248,7 @@ fun ChristmasSnowField(
             } else {
                 1f
             }
-            val alpha = (p.baseAlpha * lightBackdropBoost * edgeFade * dockZoneFade * scheduleWeight * twinkle)
+            val alpha = (p.baseAlpha * lightBackdropBoost * edgeFade * dockZoneFade * calmWeight * twinkle)
                 .coerceIn(0f, 1f)
             if (alpha <= 0.008f) continue
 
@@ -522,11 +526,10 @@ private fun bakeSnowSpriteAtlas(
     val starPx = (16.dp.value * density.density).roundToInt().coerceIn(28, 48)
     val crystalPx = (26.dp.value * density.density).roundToInt().coerceIn(56, 96)
 
-    // 1. 中景松软绒雪：单色中心最实 -> 50% 衰减 -> 边缘 0，按三套色票自动适配浅色画布可见性
+    // 1. 中景松软绒雪：单色中心最实 -> 50% 衰减 -> 边缘 0，按两套色票自动适配浅色画布可见性
     val puffTone = when {
         isDark -> Color(0xFFF6FAFF)
-        scheme == LinenColorScheme.SOFT_BENTO -> Color(0xFF9496C6)
-        scheme == LinenColorScheme.PURE_MONO -> Color(0xFF8DA3BD)
+        scheme == LinenColorScheme.CLASSIC -> Color(0xFF8DA3BD)
         else -> Color(0xFF91ABC8)
     }
     val softPuff = bake(puffPx) {
@@ -551,8 +554,7 @@ private fun bakeSnowSpriteAtlas(
     // 2. 远景细碎小雪点：中心最实单调柔滑衰减
     val fineTone = when {
         isDark -> Color(0xFFFFFFFF)
-        scheme == LinenColorScheme.SOFT_BENTO -> Color(0xFF9193C4)
-        scheme == LinenColorScheme.PURE_MONO -> Color(0xFF87A0BC)
+        scheme == LinenColorScheme.CLASSIC -> Color(0xFF87A0BC)
         else -> Color(0xFF94ADC9)
     }
     val fineDot = bake(dotPx) {
@@ -629,8 +631,7 @@ private fun bakeSnowSpriteAtlas(
             close()
         }
         val starColor = when (scheme) {
-            LinenColorScheme.SOFT_BENTO -> if (isDark) Color(0xFFD5C8FF) else Color(0xFF9A86E8)
-            LinenColorScheme.PURE_MONO -> if (isDark) Color(0xFFBBD6FF) else Color(0xFF6B9CE6)
+            LinenColorScheme.CLASSIC -> if (isDark) Color(0xFFBBD6FF) else Color(0xFF6B9CE6)
             LinenColorScheme.CHRISTMAS -> if (isDark) Color(0xFFF3D58D) else Color(0xFFC99D49)
         }
         drawPath(path = starPath, color = starColor)
@@ -640,8 +641,7 @@ private fun bakeSnowSpriteAtlas(
     // 6. 3 种 1dp 极细差异化六角冰晶雪花
     val crystalTint = when {
         isDark -> Color(0xFFF2F7FF)
-        scheme == LinenColorScheme.SOFT_BENTO -> Color(0xFF8386BC)
-        scheme == LinenColorScheme.PURE_MONO -> Color(0xFF7994B2)
+        scheme == LinenColorScheme.CLASSIC -> Color(0xFF7994B2)
         else -> Color(0xFF86A0BE)
     }
     val crystalCore = if (isDark) Color(0xFFFFFFFF) else crystalTint

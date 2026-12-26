@@ -14,7 +14,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -84,7 +84,7 @@ fun resolveDarkTheme(themeMode: LinenThemeMode): Boolean {
 
 /**
  * LinenUI 全局主题容器：
- * 1. 支持「柔光雾紫 / 极简黑白 / 北欧圣诞」三套明暗配色体系与 `跟随系统 / 浅色 / 深色` 三档外观模式；
+ * 1. 支持「系统级经典 / 北欧圣诞」两套明暗配色体系与 `跟随系统 / 浅色 / 深色` 三档外观模式；
  * 2. `LocalOverscrollFactory provides null` 保持 120Hz 零 Stretch FBO 开销；
  * 3. 联动全局触感反馈、实时玻璃开关与动画速度档位；
  * 4. 可通过 [updateSystemBars] 控制是否同步宿主 Activity 状态栏/导航栏与窗口底色（子树预览可传 `false`）。
@@ -92,13 +92,14 @@ fun resolveDarkTheme(themeMode: LinenThemeMode): Boolean {
 @Composable
 fun LinenCobaltTheme(
     themeMode: LinenThemeMode = LinenThemeMode.SYSTEM,
-    colorScheme: LinenColorScheme = LinenColorScheme.SOFT_BENTO,
+    colorScheme: LinenColorScheme = LinenColorScheme.CLASSIC,
     displayFont: LinenDisplayFont = LinenDisplayFont.Default,
     hapticsEnabled: Boolean = true,
     motionSpeed: MotionSpeedPreset = MotionSpeedPreset.SMOOTH,
     glassBlurEnabled: Boolean = true,
     glassButtonsEnabled: Boolean = true,
     updateSystemBars: Boolean = true,
+    strings: LinenStrings = LinenStrings.Chinese,
     content: @Composable () -> Unit,
 ) {
     val dark = resolveDarkTheme(themeMode)
@@ -113,7 +114,7 @@ fun LinenCobaltTheme(
     val materialColorScheme = remember(dark, colors) {
         if (dark) {
             darkColorScheme(
-                primary = colors.cobalt,
+                primary = colors.cobaltFill,
                 onPrimary = colors.onCobalt,
                 primaryContainer = colors.cobaltSoft,
                 onPrimaryContainer = colors.cobalt,
@@ -176,16 +177,20 @@ fun LinenCobaltTheme(
 
     val view = LocalView.current
     if (updateSystemBars && !view.isInEditMode) {
-        LaunchedEffect(view, dark, colors.paper) {
-            val window = view.context.findActivity()?.window ?: return@LaunchedEffect
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+        // 仅在 view / 明暗 / 画布底色变化时同步窗口栏与背景，避免无关重组重复分配 ColorDrawable
+        DisposableEffect(view, dark, colors.paper) {
+            val window = view.context.findActivity()?.window
+            if (window != null) {
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                }
+                window.setBackgroundDrawable(ColorDrawable(colors.paper.toArgb()))
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window.isNavigationBarContrastEnforced = false
-            }
-            window.setBackgroundDrawable(ColorDrawable(colors.paper.toArgb()))
+            onDispose {}
         }
     }
 
@@ -195,6 +200,7 @@ fun LinenCobaltTheme(
         LocalDarkTheme provides dark,
         LocalDisplayFontFamily provides displayFontFamily,
         LocalLinenTypography provides typography,
+        LocalLinenStrings provides strings,
         LocalReducedMotion provides reducedMotion,
         LocalMotionSpeedPreset provides motionSpeed,
         LocalGlassBlurEnabled provides glassBlurEnabled,

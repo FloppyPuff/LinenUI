@@ -80,4 +80,55 @@ class FloatingTabBarMathTest {
         assertEquals(1f, FloatingTabBarMath.labelRevealFromOverlap(0.90f), 1e-5f)
         assertEquals(1f, FloatingTabBarMath.labelRevealFromOverlap(1f), 1e-5f)
     }
+
+    @Test
+    fun rtlHelpers_mirrorTrackSlotAndProgressSymmetrically() {
+        val total = slotW * count
+        assertEquals(40f, FloatingTabBarMath.toTrackX(40f, total, isRtl = false), 1e-4f)
+        assertEquals(total - 40f, FloatingTabBarMath.toTrackX(40f, total, isRtl = true), 1e-4f)
+        assertEquals(40f, FloatingTabBarMath.toTrackX(FloatingTabBarMath.toTrackX(40f, total, true), total, true), 1e-4f)
+
+        assertEquals(0, FloatingTabBarMath.visualSlotIndex(0, count, isRtl = false))
+        assertEquals(2, FloatingTabBarMath.visualSlotIndex(0, count, isRtl = true))
+        assertEquals(1, FloatingTabBarMath.visualSlotIndex(1, count, isRtl = true))
+        assertEquals(0, FloatingTabBarMath.visualSlotIndex(2, count, isRtl = true))
+
+        assertEquals(0.4f, FloatingTabBarMath.visualProgress(0.4f, count, isRtl = false), 1e-5f)
+        assertEquals(1.6f, FloatingTabBarMath.visualProgress(0.4f, count, isRtl = true), 1e-5f)
+        assertEquals(0f, FloatingTabBarMath.visualProgress(0.5f, 1, isRtl = true), 1e-5f)
+    }
+
+    @Test
+    fun clampedPillBounds_alwaysStayStrictlyInsideInnerTrackAndCenteredVertically() {
+        val trackW = slotW * count
+        val trackH = 132f // 44dp @3x
+        val centers = listOf(-40f, 0f, slotW * 0.5f, trackW * 0.5f, trackW - slotW * 0.5f, trackW, trackW + 40f)
+        val scaleXs = listOf(0.8f, 0.975f, 1.0f, 1.065f, 1.11f, 1.3f)
+        val scaleYs = listOf(0.8f, 0.95f, 1.0f, 1.065f, 1.2f)
+
+        for (c in centers) {
+            for (sx in scaleXs) {
+                for (sy in scaleYs) {
+                    val b = FloatingTabBarMath.computeClampedPillBounds(
+                        lensCenterPx = c,
+                        lensWidthPx = slotW,
+                        trackWidthPx = trackW,
+                        trackHeightPx = trackH,
+                        scaleX = sx,
+                        scaleY = sy,
+                    )
+                    assertTrue("left >= 0 for c=$c sx=$sx: ${b.leftPx}", b.leftPx >= -1e-4f)
+                    assertTrue("right <= trackW for c=$c sx=$sx: ${b.rightPx}", b.rightPx <= trackW + 1e-4f)
+                    assertTrue("top >= 0 for sy=$sy: ${b.topPx}", b.topPx >= -1e-4f)
+                    assertTrue("bottom <= trackH for sy=$sy: ${b.bottomPx}", b.bottomPx <= trackH + 1e-4f)
+                    assertEquals(
+                        "vertically centered for sy=$sy",
+                        b.topPx,
+                        trackH - b.bottomPx,
+                        1e-3f,
+                    )
+                }
+            }
+        }
+    }
 }

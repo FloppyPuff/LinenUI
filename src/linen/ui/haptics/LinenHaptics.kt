@@ -13,11 +13,12 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import java.lang.ref.WeakReference
 
 enum class LinenHapticType {
     TICK,
@@ -29,14 +30,26 @@ enum class LinenHapticType {
     HOVER_TICK,
 }
 
-@Immutable
+@Stable
 class LinenHapticController internal constructor(
     private val context: Context?,
-    private val enabled: Boolean,
-    private val view: View? = null,
+    enabled: Boolean,
+    view: View? = null,
 ) {
+    @Volatile
+    internal var isEnabled: Boolean = enabled
+    private var viewRef: WeakReference<View>? = view?.let { WeakReference(it) }
+
+    internal fun update(enabled: Boolean, view: View?) {
+        isEnabled = enabled
+        val cur = viewRef?.get()
+        if (cur !== view) {
+            viewRef = view?.let { WeakReference(it) }
+        }
+    }
+
     fun perform(type: LinenHapticType) {
-        if (enabled && context != null) {
+        if (isEnabled && context != null) {
             LinenHaptics.trigger(context, type)
         }
     }
@@ -49,17 +62,17 @@ class LinenHapticController internal constructor(
     /** 分段滑块每次切换时的清脆刻度反馈（走统一 Vibrator 通道，确保各家 ROM 稳定可感知）。 */
     fun segmentTick() = perform(LinenHapticType.SEGMENT)
 
-    /** 长按课程菜单弹出时的确认级 Pop 触感：高版本优先系统 CONFIRM，低版本回退 LONG_PRESS。 */
+    /** 长按上下文菜单弹出时的确认级 Pop 触感：高版本优先系统 CONFIRM，低版本回退 LONG_PRESS。 */
     fun menuOpen() {
-        if (enabled && context != null) {
-            LinenHaptics.triggerMenuOpen(context, view)
+        if (isEnabled && context != null) {
+            LinenHaptics.triggerMenuOpen(context, viewRef?.get())
         }
     }
 
     /** 一指扫选切换菜单行时的极轻线性马达刻度触感（LOW_TICK/TICK 优先，系统 CLOCK_TICK 兜底）。 */
     fun hoverTick() {
-        if (enabled && context != null) {
-            LinenHaptics.triggerHoverTick(context, view)
+        if (isEnabled && context != null) {
+            LinenHaptics.triggerHoverTick(context, viewRef?.get())
         }
     }
 }
@@ -72,8 +85,11 @@ val LocalLinenHaptics = staticCompositionLocalOf {
 fun rememberLinenHapticController(enabled: Boolean = true): LinenHapticController {
     val appContext = LocalContext.current.applicationContext
     val view = LocalView.current
-    return remember(appContext, enabled, view) {
+    // 切换触感开关不再重建 Controller 实例，避免触发 staticCompositionLocalOf 全树 100% 重组
+    return remember(appContext) {
         LinenHapticController(context = appContext, enabled = enabled, view = view)
+    }.also { controller ->
+        controller.update(enabled = enabled, view = view)
     }
 }
 

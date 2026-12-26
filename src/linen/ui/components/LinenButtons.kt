@@ -119,16 +119,19 @@ fun LinenPrimaryButton(
     val borderColor = if (enabled || colors.isDark) Color.Transparent else colors.hairline
     val fg = when {
         !enabled -> colors.tertiary
-        useLightObsidian -> colors.invertedInk
-        useDarkPearl -> colors.invertedInk
+        useLightObsidian || useDarkPearl -> colors.invertedInk
+        pebbleTone == LinenPebbleTone.ACCENT -> colors.cardActionAccentFg
+        pebbleTone == LinenPebbleTone.DANGER -> colors.danger
+        pebbleTone != null -> colors.ink
         tone == LinenPrimaryButtonTone.INK -> colors.invertedInk
         else -> colors.onCobalt
     }
     val pressOverlay = when {
-        useLightObsidian -> Color(0x1FFFFFFF)
-        useDarkPearl -> Color(0x14000000)
+        useLightObsidian -> Color.White.copy(alpha = 0.12f)
+        useDarkPearl -> Color.Black.copy(alpha = 0.08f)
+        pebbleTone != null && pebbleTone != LinenPebbleTone.HIGH_CONTRAST -> colors.bgPressed.copy(alpha = 0.55f)
         tone == LinenPrimaryButtonTone.INK || pebbleTone == LinenPebbleTone.HIGH_CONTRAST ->
-            if (colors.isDark) Color(0x14000000) else Color(0x1FFFFFFF)
+            if (colors.isDark) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.12f)
         else -> colors.primaryLuminousOverlay
     }
 
@@ -171,13 +174,6 @@ fun LinenPrimaryButton(
         else -> Modifier
             .clip(shape)
             .background(bgColor)
-            .then(
-                if (borderColor != Color.Transparent) {
-                    Modifier.border(LinenCobaltStroke.control, borderColor, shape)
-                } else {
-                    Modifier
-                },
-            )
     }
 
     JellyInteractive(
@@ -279,7 +275,6 @@ fun LinenSecondaryButton(
         ButtonGlassMode.DISABLED_FLAT -> Modifier
             .clip(shape)
             .background(colors.well)
-            .border(LinenCobaltStroke.control, colors.hairline, shape)
     }
 
     JellyInteractive(
@@ -474,13 +469,6 @@ fun LinenTopBarPrimaryButton(
         else -> Modifier
             .clip(shape)
             .background(bg)
-            .then(
-                if (enabled || colors.isDark) {
-                    Modifier
-                } else {
-                    Modifier.border(LinenCobaltStroke.control, colors.hairline, shape)
-                },
-            )
     }
 
     JellyInteractive(

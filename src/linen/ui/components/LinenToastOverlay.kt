@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,9 +30,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import linen.ui.haptics.LocalLinenHaptics
 import linen.ui.motion.rememberEffectiveMotionSpeed
+import linen.ui.theme.ContinuousRoundedCornerShape
 import linen.ui.theme.LinenMotion
 import linen.ui.theme.LinenCobaltRadius
 import linen.ui.theme.LinenCobaltTypography
@@ -71,11 +78,17 @@ fun LinenToastOverlay(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 84.dp,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     val colors = LocalLinenColors.current
+    val haptics = LocalLinenHaptics.current
     val effectiveSpeed = rememberEffectiveMotionSpeed()
     val motionOff = rememberReducedMotion()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnAction by rememberUpdatedState(onAction)
+    val currentActionLabel by rememberUpdatedState(actionLabel)
+    val actionInteraction = remember { MutableInteractionSource() }
     // 页面切换导致可用高度变化（如详情页收起）时顺滑过渡，避免 Toast 在阅读中途突然跳位
     val animatedBottomPadding by animateDpAsState(
         targetValue = bottomPadding,
@@ -167,13 +180,13 @@ fun LinenToastOverlay(
     val current = renderedToast ?: return
     val toastInk = colors.invertedInk
     val isError = current.isError
-    // 反色浮岛底色明暗相反：浅色模式为曜石黑底 + 亮色语义徽标，深色模式为珍珠白底 + 深色语义徽标
+    // 反色浮岛底色明暗相反：浅色模式为曜石黑底 + 提亮语义徽标，深色模式为珍珠白底 + 深色语义徽标（全读 Token）
     val badgeColor = if (isError) {
-        if (colors.isDark) Color(0xFFD93848) else Color(0xFFFF8A94)
+        if (colors.isDark) colors.danger else lerp(colors.danger, Color.White, 0.42f)
     } else {
-        if (colors.isDark) Color(0xFF059669) else Color(0xFF34D399)
+        if (colors.isDark) colors.success else lerp(colors.success, Color.White, 0.36f)
     }
-    val badgeGlyphColor = if (colors.isDark) Color.White else Color(0xFF121216)
+    val badgeGlyphColor = if (colors.isDark) Color.White else colors.invertedBg
     val toastShape = LinenCobaltRadius.PillShape
     val toastBackdrop = LocalGlassBackdrop.current
     val useGlassToast = toastBackdrop != null &&
@@ -254,7 +267,39 @@ fun LinenToastOverlay(
                 ),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            val resolvedAction = currentActionLabel
+            if (!resolvedAction.isNullOrBlank() && currentOnAction != null) {
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(ContinuousRoundedCornerShape(8.dp))
+                        .background(toastInk.copy(alpha = 0.14f))
+                        .clickable(
+                            interactionSource = actionInteraction,
+                            indication = null,
+                            role = Role.Button,
+                        ) {
+                            haptics.tick()
+                            currentOnAction?.invoke()
+                            currentOnDismiss()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = resolvedAction,
+                        color = toastInk,
+                        style = LinenCobaltTypography.countPill.copy(
+                            fontFamily = LinenUiFont,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

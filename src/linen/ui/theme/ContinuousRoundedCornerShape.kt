@@ -541,7 +541,7 @@ fun ContinuousRoundedCornerShape(
  * 阴影层专用 Shape：连续圆角退化为同半径标准 [RoundedCornerShape]（走原生 `Outline.Rounded` 投影），
  * 仅用于 `Modifier.shadow`；`clip` / `background` / `border` 仍使用连续圆角本体。
  */
-internal fun Shape.shadowCompatibleShape(): Shape = when (this) {
+fun Shape.shadowCompatibleShape(): Shape = when (this) {
     is ContinuousRoundedCornerShape -> RoundedCornerShape(
         topStart = topStart,
         topEnd = topEnd,

@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
  * 底部悬浮导航栏专属统一图标集（24×24）：
  * - 未选中态：全部统一为 `2.1` 视口线宽（在 21dp 图标盒中约 1.84dp）圆头线框空心图标，光学重量拉平；
  * - 选中态：对应的实心 / 镂空微双色图标，聚焦清晰；
- * - 课表 2×2 宫格图标光学包围盒略放大，抵消四宫格内部留白造成的偏小观感。
+ * - 内置通用导航图标（Home / Grid / Compass / Profile / Today / Settings），兼容原 `Schedule*` 别名。
  */
 object LinenNavIcons {
 
@@ -126,10 +126,196 @@ object LinenNavIcons {
         }.build()
     }
 
-    /** 课表（未选中）：清爽圆角 2×2 宫格线框（1.75dp） */
-    val ScheduleOutline: ImageVector by lazy {
+    /** 首页（未选中）：圆角极简小屋线框 */
+    val HomeOutline: ImageVector by lazy {
         ImageVector.Builder(
-            name = "LinenScheduleOutline",
+            name = "LinenHomeOutline",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(3.5f, 10.6f)
+                lineTo(10.85f, 4.15f)
+                curveTo(11.5f, 3.58f, 12.5f, 3.58f, 13.15f, 4.15f)
+                lineTo(20.5f, 10.6f)
+                moveTo(5.6f, 9.5f)
+                verticalLineTo(18.2f)
+                curveTo(5.6f, 19.47f, 6.63f, 20.5f, 7.9f, 20.5f)
+                horizontalLineTo(16.1f)
+                curveTo(17.37f, 20.5f, 18.4f, 19.47f, 18.4f, 18.2f)
+                verticalLineTo(9.5f)
+                moveTo(9.75f, 20.5f)
+                verticalLineTo(15.2f)
+                curveTo(9.75f, 14.26f, 10.51f, 13.5f, 11.45f, 13.5f)
+                horizontalLineTo(12.55f)
+                curveTo(13.49f, 13.5f, 14.25f, 14.26f, 14.25f, 15.2f)
+                verticalLineTo(20.5f)
+            }
+        }.build()
+    }
+
+    /** 首页（选中）：实心圆角小屋 + 镂空拱门 */
+    val HomeFilled: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "LinenHomeFilled",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = SolidColor(Color.Black),
+                pathFillType = PathFillType.EvenOdd,
+            ) {
+                moveTo(10.75f, 3.65f)
+                curveTo(11.46f, 3.02f, 12.54f, 3.02f, 13.25f, 3.65f)
+                lineTo(20.6f, 10.12f)
+                curveTo(21.15f, 10.6f, 20.81f, 11.5f, 20.08f, 11.5f)
+                horizontalLineTo(19.0f)
+                verticalLineTo(18.2f)
+                curveTo(19.0f, 19.75f, 17.75f, 21.0f, 16.2f, 21.0f)
+                horizontalLineTo(7.8f)
+                curveTo(6.25f, 21.0f, 5.0f, 19.75f, 5.0f, 18.2f)
+                verticalLineTo(11.5f)
+                horizontalLineTo(3.92f)
+                curveTo(3.19f, 11.5f, 2.85f, 10.6f, 3.4f, 10.12f)
+                close()
+                // 镂空门洞
+                moveTo(9.9f, 15.1f)
+                curveTo(9.9f, 13.94f, 10.84f, 13.0f, 12.0f, 13.0f)
+                curveTo(13.16f, 13.0f, 14.1f, 13.94f, 14.1f, 15.1f)
+                verticalLineTo(19.0f)
+                horizontalLineTo(9.9f)
+                close()
+            }
+        }.build()
+    }
+
+    /** 发现/探索（未选中）：圆形指南针线框 */
+    val CompassOutline: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "LinenCompassOutline",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(20.5f, 12f)
+                arcTo(8.5f, 8.5f, 0f, true, true, 3.5f, 12f)
+                arcTo(8.5f, 8.5f, 0f, true, true, 20.5f, 12f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(15.6f, 8.4f)
+                lineTo(13.6f, 13.6f)
+                lineTo(8.4f, 15.6f)
+                lineTo(10.4f, 10.4f)
+                close()
+            }
+        }.build()
+    }
+
+    /** 发现/探索（选中）：实心圆盘 + 镂空指针 */
+    val CompassFilled: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "LinenCompassFilled",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = SolidColor(Color.Black),
+                pathFillType = PathFillType.EvenOdd,
+            ) {
+                moveTo(21.2f, 12f)
+                arcTo(9.2f, 9.2f, 0f, true, true, 2.8f, 12f)
+                arcTo(9.2f, 9.2f, 0f, true, true, 21.2f, 12f)
+                close()
+                moveTo(16.0f, 8.0f)
+                lineTo(10.2f, 10.2f)
+                lineTo(8.0f, 16.0f)
+                lineTo(13.8f, 13.8f)
+                close()
+            }
+        }.build()
+    }
+
+    /** 我的/个人（未选中）：圆头轮廓 + 肩部弧线 */
+    val ProfileOutline: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "LinenProfileOutline",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(15.6f, 8.2f)
+                arcTo(3.6f, 3.6f, 0f, true, true, 8.4f, 8.2f)
+                arcTo(3.6f, 3.6f, 0f, true, true, 15.6f, 8.2f)
+                close()
+                moveTo(4.75f, 19.8f)
+                curveTo(5.15f, 16.1f, 8.2f, 13.8f, 12.0f, 13.8f)
+                curveTo(15.8f, 13.8f, 18.85f, 16.1f, 19.25f, 19.8f)
+            }
+        }.build()
+    }
+
+    /** 我的/个人（选中）：实心圆头 + 圆润肩部 */
+    val ProfileFilled: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "LinenProfileFilled",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(16.0f, 7.9f)
+                arcTo(4.0f, 4.0f, 0f, true, true, 8.0f, 7.9f)
+                arcTo(4.0f, 4.0f, 0f, true, true, 16.0f, 7.9f)
+                close()
+            }
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(4.4f, 19.2f)
+                curveTo(4.7f, 15.6f, 7.95f, 13.4f, 12.0f, 13.4f)
+                curveTo(16.05f, 13.4f, 19.3f, 15.6f, 19.6f, 19.2f)
+                curveTo(19.66f, 19.92f, 19.09f, 20.55f, 18.36f, 20.55f)
+                horizontalLineTo(5.64f)
+                curveTo(4.91f, 20.55f, 4.34f, 19.92f, 4.4f, 19.2f)
+                close()
+            }
+        }.build()
+    }
+
+    /** 宫格（未选中）：清爽圆角 2×2 宫格线框 */
+    val GridOutline: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "LinenGridOutline",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 24f,
@@ -163,10 +349,10 @@ object LinenNavIcons {
         }.build()
     }
 
-    /** 课表（选中）：实心圆角 2×2 宫格（带微双色层次） */
-    val ScheduleFilled: ImageVector by lazy {
+    /** 宫格（选中）：实心圆角 2×2 宫格（带微双色层次） */
+    val GridFilled: ImageVector by lazy {
         ImageVector.Builder(
-            name = "LinenScheduleFilled",
+            name = "LinenGridFilled",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 24f,
@@ -194,6 +380,12 @@ object LinenNavIcons {
             addSolidTile(13.4f, 13.4f, alpha = 1f, size = 7.7f, r = 2.3f)
         }.build()
     }
+
+    /** 兼容旧名：指向 [GridOutline] */
+    val ScheduleOutline: ImageVector get() = GridOutline
+
+    /** 兼容旧名：指向 [GridFilled] */
+    val ScheduleFilled: ImageVector get() = GridFilled
 
     /** 设置（未选中）：同等 1.75dp 线宽的圆头空心线性齿轮 */
     val SettingsOutline: ImageVector by lazy {

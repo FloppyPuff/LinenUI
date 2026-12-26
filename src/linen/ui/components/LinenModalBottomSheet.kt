@@ -8,7 +8,14 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -278,6 +285,7 @@ fun LinenModalBottomSheet(
             Column(
                 modifier = modifier
                     .align(Alignment.BottomCenter)
+                    .statusBarsPadding()
                     .fillMaxWidth()
                     .graphicsLayer {
                         translationY = (1f - progress.value) * size.height +
@@ -312,11 +320,12 @@ fun LinenModalBottomSheet(
                         }
                         drawLayer(sheetSnapshotLayer)
                     }
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+                            down.consume()
+                        }
+                    }
                     .imePadding()
                     .navigationBarsPadding(),
             ) {
@@ -365,6 +374,8 @@ fun LinenModalBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = LinenCobaltSpacing.margin)
                         .padding(bottom = 20.dp),
                 ) {

@@ -19,6 +19,7 @@ object LinenLineIcons {
 
     private inline fun lineIcon(
         name: String,
+        autoMirror: Boolean = false,
         crossinline block: ImageVector.Builder.() -> Unit,
     ): ImageVector = ImageVector.Builder(
         name = name,
@@ -26,6 +27,7 @@ object LinenLineIcons {
         defaultHeight = 24.dp,
         viewportWidth = 24f,
         viewportHeight = 24f,
+        autoMirror = autoMirror,
     ).apply(block).build()
 
     private fun ImageVector.Builder.strokePath(block: PathBuilder.() -> Unit) {
@@ -61,7 +63,7 @@ object LinenLineIcons {
 
     /** 返回箭头（1.5dp） */
     val ArrowBack: ImageVector by lazy {
-        lineIcon("LinenLineArrowBack") {
+        lineIcon("LinenLineArrowBack", autoMirror = true) {
             strokePath {
                 moveTo(19f, 12f)
                 horizontalLineTo(5.5f)
@@ -74,7 +76,7 @@ object LinenLineIcons {
 
     /** 左箭头（1.5dp） */
     val ChevronLeft: ImageVector by lazy {
-        lineIcon("LinenLineChevronLeft") {
+        lineIcon("LinenLineChevronLeft", autoMirror = true) {
             strokePath {
                 moveTo(14.5f, 6.5f)
                 lineTo(9f, 12f)
@@ -85,7 +87,7 @@ object LinenLineIcons {
 
     /** 右箭头（1.5dp） */
     val ChevronRight: ImageVector by lazy {
-        lineIcon("LinenLineChevronRight") {
+        lineIcon("LinenLineChevronRight", autoMirror = true) {
             strokePath {
                 moveTo(9.5f, 6.5f)
                 lineTo(15f, 12f)

@@ -19,9 +19,8 @@ import androidx.compose.ui.unit.sp
 import linen.ui.R
 
 /**
- * LinenUI 三套精品明暗配色体系（Single Source of Truth）：
- * - [LinenColorScheme.SOFT_BENTO]：柔光雾紫（冷雾灰 `#F5F5F9` + 纯白无框浮卡 + 曜石黑 + 薰衣草紫 `#6B4EFF` / 深色冷夜幕炭灰 + 珍珠白 + 暗雾紫 `#B8A4FF`）
- * - [LinenColorScheme.PURE_MONO]：极简黑白（纯白画布 `#FFFFFF` + 浅灰无框卡 `#F6F6F8` + 瑞士钴蓝 `#2563EB` / 深色纯中性炭灰 `#161618` + `#202024` + `#7AAEFF`）
+ * LinenUI 两套精品明暗配色体系（Single Source of Truth）：
+ * - [LinenColorScheme.CLASSIC]：系统级经典（iOS / ColorOS 分组无影扁平：浅色 `#F2F2F7` + 纯白无影浮卡 + 系统蓝 `#006EE6` / 深色 OLED 纯黑 `#000000` + `#1C1C1E` + 亮系统蓝 `#409CFF`）
  * - [LinenColorScheme.CHRISTMAS]：北欧冬日圣诞（暖雪亚麻 `#F7F4EE` + 蔓越莓浆果红 `#C03A4B` + 冷杉松绿 / 深松夜炭 `#0F1412` + 柔亮浆果红 `#EA7180`）
  *
  * 全站所有组件（卡片、按钮、滑块、开关、输入框、顶栏浮岛、Dock）均 100% 读取 [LinenCobaltColors] Token，零硬编码残留。
@@ -33,19 +32,12 @@ enum class LinenColorScheme(
     val darkCanvasPreview: Color,
     val darkAccentPreview: Color,
 ) {
-    SOFT_BENTO(
-        label = "雾紫",
-        lightCanvasPreview = Color(0xFFF5F5F9),
-        lightAccentPreview = Color(0xFF6B4EFF),
-        darkCanvasPreview = Color(0xFF111118),
-        darkAccentPreview = Color(0xFFB8A4FF),
-    ),
-    PURE_MONO(
-        label = "黑白",
-        lightCanvasPreview = Color(0xFFFFFFFF),
-        lightAccentPreview = Color(0xFF2563EB),
-        darkCanvasPreview = Color(0xFF161618),
-        darkAccentPreview = Color(0xFF7AAEFF),
+    CLASSIC(
+        label = "经典",
+        lightCanvasPreview = Color(0xFFF2F2F7),
+        lightAccentPreview = Color(0xFF006EE6),
+        darkCanvasPreview = Color(0xFF000000),
+        darkAccentPreview = Color(0xFF409CFF),
     ),
     CHRISTMAS(
         label = "圣诞",
@@ -56,7 +48,7 @@ enum class LinenColorScheme(
     ),
 }
 
-val LocalColorScheme = staticCompositionLocalOf { LinenColorScheme.SOFT_BENTO }
+val LocalColorScheme = staticCompositionLocalOf { LinenColorScheme.CLASSIC }
 
 enum class LinenDisplayFont(
     val label: String,
@@ -301,27 +293,15 @@ data class LinenCobaltColors(
     val stepperBtnBg: Color,
 )
 
-private val LightLavenderMistBrush: Brush = Brush.verticalGradient(
-    0f to Color(0xFF8466FF).copy(alpha = 0.36f),
-    0.55f to Color(0xFFC7B8FF).copy(alpha = 0.14f),
+private val LightClassicMistBrush: Brush = Brush.verticalGradient(
+    0f to Color(0xFF006EE6).copy(alpha = 0.24f),
+    0.55f to Color(0xFF7AB8FF).copy(alpha = 0.10f),
     1f to Color.Transparent,
 )
 
-private val DarkLavenderMistBrush: Brush = Brush.verticalGradient(
-    0f to Color(0xFF9B82FF).copy(alpha = 0.34f),
-    0.55f to Color(0xFF9B82FF).copy(alpha = 0.12f),
-    1f to Color.Transparent,
-)
-
-private val LightCobaltMistBrush: Brush = Brush.verticalGradient(
-    0f to Color(0xFF2563EB).copy(alpha = 0.28f),
-    0.55f to Color(0xFF93C5FD).copy(alpha = 0.12f),
-    1f to Color.Transparent,
-)
-
-private val DarkCobaltMistBrush: Brush = Brush.verticalGradient(
-    0f to Color(0xFF5B9BFF).copy(alpha = 0.30f),
-    0.55f to Color(0xFF5B9BFF).copy(alpha = 0.10f),
+private val DarkClassicMistBrush: Brush = Brush.verticalGradient(
+    0f to Color(0xFF409CFF).copy(alpha = 0.28f),
+    0.55f to Color(0xFF409CFF).copy(alpha = 0.10f),
     1f to Color.Transparent,
 )
 
@@ -391,13 +371,15 @@ private fun buildLinenPalette(
     fieldFill: Color,
     stepperBtnBg: Color,
     dangerSoftOverride: Color? = null,
+    accentFillOverride: Color? = null,
+    switchOffThumbOverride: Color? = null,
 ): LinenCobaltColors {
     val danger = if (isDark) Color(0xFFFF7E8A) else Color(0xFFC52837)
     val dangerSoft = dangerSoftOverride ?: if (isDark) Color(0xFF2E1D25) else Color(0xFFFCECEE)
     val dangerBorder = danger.copy(alpha = 0.20f)
     val success = if (isDark) Color(0xFF4AC99B) else Color(0xFF047857)
     val warning = if (isDark) Color(0xFFE5A94C) else Color(0xFFB45309)
-    val switchOffThumb = if (isDark) inkSecondary else Color.White
+    val switchOffThumb = switchOffThumbOverride ?: if (isDark) inkSecondary else Color.White
     val tabCapsuleRim = accent.copy(alpha = 0.18f)
 
     return LinenCobaltColors(
@@ -419,7 +401,7 @@ private fun buildLinenPalette(
         invertedBg = invertedBg,
         invertedInk = invertedInk,
         cobalt = accent,
-        cobaltFill = accent,
+        cobaltFill = accentFillOverride ?: accent,
         cobaltSoft = accentTint,
         cobaltRest = accentBorder,
         onCobalt = onAccent,
@@ -515,232 +497,122 @@ private fun buildLinenPalette(
     )
 }
 
-// ── 方案 1：柔光雾紫（Soft Airy Bento — 全局默认） ───────────────────────────
+// ── 方案 1：系统级经典（iOS / ColorOS 分组无影扁平 + OLED 纯黑深色 + 系统纯净蓝） ───
 
-val SoftBentoLightColors: LinenCobaltColors = buildLinenPalette(
+val ClassicLightColors: LinenCobaltColors = buildLinenPalette(
     isDark = false,
-    bgCanvas = Color(0xFFF5F5F9),
+    bgCanvas = Color(0xFFF2F2F7),
     bgSurface = Color(0xFFFFFFFF),
-    bgSubtle = Color(0xFFEFEFF5),
-    bgPressed = Color(0xFFE6E6F0),
-    borderHairline = Color(0xFFEFEFF5),
-    cardDivider = Color(0xFFEFEFF5),
-    borderControl = Color(0xFFE4E4EE),
-    inkPrimary = Color(0xFF121216),
-    inkSecondary = Color(0xFF60606E),
-    inkMuted = Color(0xFF71717E),
-    accent = Color(0xFF6B4EFF),
+    bgSubtle = Color(0xFFEFEFF4),
+    bgPressed = Color(0xFFE2E2E9),
+    borderHairline = Color(0xFFE5E5EA),
+    cardDivider = Color(0xFFEBEBF0),
+    borderControl = Color(0xFFD8D8DF),
+    inkPrimary = Color(0xFF0D0D12),
+    inkSecondary = Color(0xFF636366),
+    inkMuted = Color(0xFF767680),
+    accent = Color(0xFF006EE6),
     onAccent = Color(0xFFFFFFFF),
-    accentTint = Color(0xFFF2EEFF),
-    accentBorder = Color(0xFF6B4EFF).copy(alpha = 0.22f),
-    invertedBg = Color(0xFF141418),
+    accentTint = Color(0xFFEAF3FF),
+    accentBorder = Color(0xFF006EE6).copy(alpha = 0.20f),
+    invertedBg = Color(0xFF1C1C1E),
     invertedInk = Color(0xFFFFFFFF),
     dockSurface = Color(0xFFFFFFFF),
-    tabSelectedFg = Color(0xFFF8F7FC),
-    tabDockBorder = Color(0xFFE7E3F3),
-    tabDockSelectedTop = Color(0xFF272235),
-    tabDockSelectedBottom = Color(0xFF1D1929),
+    tabSelectedFg = Color(0xFFFFFFFF),
+    tabDockBorder = Color(0xFFE5E5EA),
+    tabDockSelectedTop = Color(0xFF1C1C1E),
+    tabDockSelectedBottom = Color(0xFF141416),
     tabDockSelectedRim = Color.White.copy(alpha = 0.16f),
     segmentedThumbBg = Color(0xFFFFFFFF),
-    recessedTrack = Color(0xFFEFEFF5),
-    tabUnselectedFg = Color(0xFF6E7480),
-    obsidian = Color(0xFF141418),
-    anchorGradTop = Color(0xFF232329),
-    anchorGradBottom = Color(0xFF121216),
-    lavenderPeak = Color(0xFF8466FF),
-    lavenderSoft = Color(0xFFF2EEFF),
-    lavenderMistBrush = LightLavenderMistBrush,
-    lightCardHasShadow = true,
-    shadowTint = Color(0xFF1A1830),
+    recessedTrack = Color(0xFFEAEAF0),
+    tabUnselectedFg = Color(0xFF6E6E73),
+    obsidian = Color(0xFF1C1C1E),
+    anchorGradTop = Color(0xFF242426),
+    anchorGradBottom = Color(0xFF141416),
+    lavenderPeak = Color(0xFF006EE6),
+    lavenderSoft = Color(0xFFEAF3FF),
+    lavenderMistBrush = LightClassicMistBrush,
+    lightCardHasShadow = false,
+    shadowTint = Color(0xFF000000),
     cardActionNeutralBg = Color(0xFFF2F2F7),
-    cardActionNeutralFg = Color(0xFF18181E),
-    cardActionAccentBg = Color(0xFFEEE9FF),
-    cardActionAccentFg = Color(0xFF5D3DF5),
+    cardActionNeutralFg = Color(0xFF1C1C1E),
+    cardActionAccentBg = Color(0xFFEAF3FF),
+    cardActionAccentFg = Color(0xFF005EC9),
     floatingIslandTop = Color(0xFFFFFFFF),
     floatingIslandBottom = Color(0xFFFFFFFF),
     floatingIslandAnchor = Color(0xFFFFFFFF),
-    floatingIslandLightBorder = Color(0xFF1A1830).copy(alpha = 0.12f),
+    floatingIslandLightBorder = Color.Black.copy(alpha = 0.08f),
     elevatedIslandTop = Color(0xFFFFFFFF),
     elevatedIslandBottom = Color(0xFFFFFFFF),
-    sliderTrackBg = Color(0xFFEBEBF2),
-    sliderActiveStart = Color(0xFF7B61FF),
-    sliderActiveEnd = Color(0xFF6B4EFF),
-    switchOnTrack = Color(0xFF6B4EFF),
-    switchOffTrack = Color(0xFFE4E4EE),
+    sliderTrackBg = Color(0xFFE5E5EA),
+    sliderActiveStart = Color(0xFF1A7FF0),
+    sliderActiveEnd = Color(0xFF006EE6),
+    switchOnTrack = Color(0xFF006EE6),
+    switchOffTrack = Color(0xFFDDDDE3),
     switchOnThumb = Color(0xFFFFFFFF),
-    fieldFill = Color(0xFFF3F3F8),
+    fieldFill = Color(0xFFEFEFF4),
     stepperBtnBg = Color(0xFFFFFFFF),
 )
 
-val SoftBentoDarkColors: LinenCobaltColors = buildLinenPalette(
+val ClassicDarkColors: LinenCobaltColors = buildLinenPalette(
     isDark = true,
-    bgCanvas = Color(0xFF111118),
-    bgSurface = Color(0xFF1A1A24),
-    bgSubtle = Color(0xFF232331),
-    bgPressed = Color(0xFF2C2C3D),
-    borderHairline = Color.White.copy(alpha = 0.06f),
-    cardDivider = Color.White.copy(alpha = 0.06f),
-    borderControl = Color.White.copy(alpha = 0.08f),
-    inkPrimary = Color(0xFFF2F2F7),
-    inkSecondary = Color(0xFF9494A8),
-    inkMuted = Color(0xFF8989A0),
-    accent = Color(0xFFB8A4FF),
-    onAccent = Color(0xFF121216),
-    accentTint = Color(0xFF26213E),
-    accentBorder = Color(0xFF9B82FF).copy(alpha = 0.24f),
-    invertedBg = Color(0xFFE4E4EC),
-    invertedInk = Color(0xFF121216),
-    dockSurface = Color(0xFF1B1B26),
-    tabSelectedFg = Color(0xFFF2EFFA),
-    tabDockBorder = Color.White.copy(alpha = 0.09f),
-    tabDockSelectedTop = Color(0xFF312B42),
-    tabDockSelectedBottom = Color(0xFF272236),
-    tabDockSelectedRim = Color.White.copy(alpha = 0.15f),
-    segmentedThumbBg = Color(0xFF262635),
-    recessedTrack = Color(0xFF12121A),
-    tabUnselectedFg = Color(0xFFF2F2F7).copy(alpha = 0.60f),
-    obsidian = Color(0xFFE4E4EC),
-    anchorGradTop = Color(0xFFEAEAF2),
-    anchorGradBottom = Color(0xFFDCDCE6),
-    lavenderPeak = Color(0xFF9B82FF),
-    lavenderSoft = Color(0xFF26213E),
-    lavenderMistBrush = DarkLavenderMistBrush,
-    lightCardHasShadow = false,
-    shadowTint = Color(0xFF000000),
-    cardActionNeutralBg = Color(0xFF252534),
-    cardActionNeutralFg = Color(0xFFEBEBF2),
-    cardActionAccentBg = Color(0xFF26213E),
-    cardActionAccentFg = Color(0xFFC4B5FF),
-    floatingIslandTop = Color(0xFF242433),
-    floatingIslandBottom = Color(0xFF1C1C28),
-    floatingIslandAnchor = Color(0xFF1F1F2C),
-    floatingIslandLightBorder = Color.Transparent,
-    elevatedIslandTop = Color(0xFF21212E),
-    elevatedIslandBottom = Color(0xFF1A1A25),
-    sliderTrackBg = Color(0xFF282838),
-    sliderActiveStart = Color(0xFF8C71FA),
-    sliderActiveEnd = Color(0xFF9B82FF),
-    switchOnTrack = Color(0xFF9B82FF),
-    switchOffTrack = Color(0xFF2A2A3A),
-    switchOnThumb = Color(0xFF14121E),
-    fieldFill = Color(0xFF232331),
-    stepperBtnBg = Color(0xFF2E2E3F),
-)
-
-// ── 方案 2：极简黑白（纯白画布 + 浅灰无框卡 / 纯中性炭灰 + 瑞士钴蓝点缀） ──────
-
-val PureMonoLightColors: LinenCobaltColors = buildLinenPalette(
-    isDark = false,
-    bgCanvas = Color(0xFFFFFFFF),
-    bgSurface = Color(0xFFF6F6F8),
-    bgSubtle = Color(0xFFECECF0),
-    bgPressed = Color(0xFFE2E2E8),
-    borderHairline = Color(0xFFEAEAEF),
-    cardDivider = Color(0xFFE8E8ED),
-    borderControl = Color(0xFFE0E0E6),
-    inkPrimary = Color(0xFF111113),
-    inkSecondary = Color(0xFF5E5E68),
-    inkMuted = Color(0xFF72727C),
-    accent = Color(0xFF2563EB),
+    bgCanvas = Color(0xFF000000),
+    bgSurface = Color(0xFF1C1C1E),
+    bgSubtle = Color(0xFF2C2C2E),
+    bgPressed = Color(0xFF38383A),
+    borderHairline = Color.White.copy(alpha = 0.08f),
+    cardDivider = Color.White.copy(alpha = 0.09f),
+    borderControl = Color.White.copy(alpha = 0.12f),
+    inkPrimary = Color(0xFFF5F5F7),
+    inkSecondary = Color(0xFF98989F),
+    inkMuted = Color(0xFF7C7C84),
+    accent = Color(0xFF409CFF),
     onAccent = Color(0xFFFFFFFF),
-    accentTint = Color(0xFFEDF4FF),
-    accentBorder = Color(0xFF2563EB).copy(alpha = 0.22f),
-    invertedBg = Color(0xFF111113),
-    invertedInk = Color(0xFFFFFFFF),
-    dockSurface = Color(0xFFFFFFFF),
-    tabSelectedFg = Color(0xFFF8FAFC),
-    tabDockBorder = Color(0xFFE2E8F0),
-    tabDockSelectedTop = Color(0xFF20283A),
-    tabDockSelectedBottom = Color(0xFF161E28),
-    tabDockSelectedRim = Color.White.copy(alpha = 0.16f),
-    segmentedThumbBg = Color(0xFFFFFFFF),
-    recessedTrack = Color(0xFFECECF0),
-    tabUnselectedFg = Color(0xFF6E7480),
-    obsidian = Color(0xFF111113),
-    anchorGradTop = Color(0xFF1E1E22),
-    anchorGradBottom = Color(0xFF111113),
-    lavenderPeak = Color(0xFF2563EB),
-    lavenderSoft = Color(0xFFEDF4FF),
-    lavenderMistBrush = LightCobaltMistBrush,
-    lightCardHasShadow = false,
-    shadowTint = Color(0xFF111113),
-    cardActionNeutralBg = Color(0xFFFFFFFF),
-    cardActionNeutralFg = Color(0xFF18181B),
-    cardActionAccentBg = Color(0xFFEDF4FF),
-    cardActionAccentFg = Color(0xFF1D4ED8),
-    floatingIslandTop = Color(0xFFF2F2F6),
-    floatingIslandBottom = Color(0xFFF2F2F6),
-    floatingIslandAnchor = Color(0xFFF2F2F6),
-    floatingIslandLightBorder = Color(0xFF111113).copy(alpha = 0.13f),
-    elevatedIslandTop = Color(0xFFF2F2F6),
-    elevatedIslandBottom = Color(0xFFF2F2F6),
-    sliderTrackBg = Color(0xFFE8E8EE),
-    sliderActiveStart = Color(0xFF3B76F2),
-    sliderActiveEnd = Color(0xFF2563EB),
-    switchOnTrack = Color(0xFF2563EB),
-    switchOffTrack = Color(0xFFE2E2E8),
-    switchOnThumb = Color(0xFFFFFFFF),
-    fieldFill = Color(0xFFECECF0),
-    stepperBtnBg = Color(0xFFFFFFFF),
-)
-
-val PureMonoDarkColors: LinenCobaltColors = buildLinenPalette(
-    isDark = true,
-    bgCanvas = Color(0xFF161618),
-    bgSurface = Color(0xFF202024),
-    bgSubtle = Color(0xFF2B2B30),
-    bgPressed = Color(0xFF34343B),
-    borderHairline = Color.White.copy(alpha = 0.07f),
-    cardDivider = Color.White.copy(alpha = 0.07f),
-    borderControl = Color.White.copy(alpha = 0.09f),
-    inkPrimary = Color(0xFFF4F4F6),
-    inkSecondary = Color(0xFF9898A0),
-    inkMuted = Color(0xFF888892),
-    accent = Color(0xFF7AAEFF),
-    onAccent = Color(0xFF111113),
-    accentTint = Color(0xFF1B283D),
-    accentBorder = Color(0xFF5B9BFF).copy(alpha = 0.26f),
-    invertedBg = Color(0xFFE8E8EC),
-    invertedInk = Color(0xFF111113),
-    dockSurface = Color(0xFF1C1F27),
-    tabSelectedFg = Color(0xFFEEF3FA),
-    tabDockBorder = Color.White.copy(alpha = 0.09f),
-    tabDockSelectedTop = Color(0xFF273346),
-    tabDockSelectedBottom = Color(0xFF1D2532),
+    accentTint = Color(0xFF13263E),
+    accentBorder = Color(0xFF409CFF).copy(alpha = 0.28f),
+    invertedBg = Color(0xFFF2F2F7),
+    invertedInk = Color(0xFF000000),
+    dockSurface = Color(0xFF1C1C1E),
+    tabSelectedFg = Color(0xFFFFFFFF),
+    tabDockBorder = Color.White.copy(alpha = 0.10f),
+    tabDockSelectedTop = Color(0xFF323236),
+    tabDockSelectedBottom = Color(0xFF28282C),
     tabDockSelectedRim = Color.White.copy(alpha = 0.15f),
-    segmentedThumbBg = Color(0xFF2E2E34),
-    recessedTrack = Color(0xFF121214),
-    tabUnselectedFg = Color(0xFFF4F4F6).copy(alpha = 0.60f),
-    obsidian = Color(0xFFE8E8EC),
-    anchorGradTop = Color(0xFFF0F0F3),
-    anchorGradBottom = Color(0xFFE2E2E6),
-    lavenderPeak = Color(0xFF5B9BFF),
-    lavenderSoft = Color(0xFF1B283D),
-    lavenderMistBrush = DarkCobaltMistBrush,
+    segmentedThumbBg = Color(0xFF3A3A3E),
+    recessedTrack = Color(0xFF141416),
+    tabUnselectedFg = Color.White.copy(alpha = 0.60f),
+    obsidian = Color(0xFFF2F2F7),
+    anchorGradTop = Color(0xFFF5F5F7),
+    anchorGradBottom = Color(0xFFE5E5EA),
+    lavenderPeak = Color(0xFF409CFF),
+    lavenderSoft = Color(0xFF13263E),
+    lavenderMistBrush = DarkClassicMistBrush,
     lightCardHasShadow = false,
     shadowTint = Color(0xFF000000),
-    cardActionNeutralBg = Color(0xFF2D2D33),
-    cardActionNeutralFg = Color(0xFFECECEF),
-    cardActionAccentBg = Color(0xFF1B283D),
-    cardActionAccentFg = Color(0xFF8AB8FF),
-    floatingIslandTop = Color(0xFF27272C),
-    floatingIslandBottom = Color(0xFF212126),
-    floatingIslandAnchor = Color(0xFF242429),
+    cardActionNeutralBg = Color(0xFF2C2C2E),
+    cardActionNeutralFg = Color(0xFFF5F5F7),
+    cardActionAccentBg = Color(0xFF13263E),
+    cardActionAccentFg = Color(0xFF64B0FF),
+    floatingIslandTop = Color(0xFF242426),
+    floatingIslandBottom = Color(0xFF1C1C1E),
+    floatingIslandAnchor = Color(0xFF1C1C1E),
     floatingIslandLightBorder = Color.Transparent,
-    elevatedIslandTop = Color(0xFF25252A),
-    elevatedIslandBottom = Color(0xFF1E1E22),
-    sliderTrackBg = Color(0xFF2E2E34),
-    sliderActiveStart = Color(0xFF4A8DF8),
-    sliderActiveEnd = Color(0xFF5B9BFF),
-    switchOnTrack = Color(0xFF5B9BFF),
-    switchOffTrack = Color(0xFF323238),
-    switchOnThumb = Color(0xFF0E1420),
-    fieldFill = Color(0xFF2B2B30),
-    stepperBtnBg = Color(0xFF35353C),
-    dangerSoftOverride = Color(0xFF2F1E22),
+    elevatedIslandTop = Color(0xFF242426),
+    elevatedIslandBottom = Color(0xFF1C1C1E),
+    sliderTrackBg = Color(0xFF2C2C2E),
+    sliderActiveStart = Color(0xFF288CFF),
+    sliderActiveEnd = Color(0xFF409CFF),
+    switchOnTrack = Color(0xFF0A6CE0),
+    switchOffTrack = Color(0xFF323236),
+    switchOnThumb = Color(0xFFFFFFFF),
+    fieldFill = Color(0xFF2C2C2E),
+    stepperBtnBg = Color(0xFF323236),
+    dangerSoftOverride = Color(0xFF2C181C),
+    accentFillOverride = Color(0xFF0A6CE0),
+    switchOffThumbOverride = Color(0xFFE5E5EA),
 )
 
-// ── 方案 3：北欧冬日圣诞（暖雪亚麻 + 蔓越莓浆果红 + 冷杉松绿 / 深松夜炭 + 柔亮浆果红） ───
+// ── 方案 2：北欧冬日圣诞（暖雪亚麻 + 蔓越莓浆果红 + 冷杉松绿 / 深松夜炭 + 柔亮浆果红） ───
 
 val ChristmasLightColors: LinenCobaltColors = buildLinenPalette(
     isDark = false,
@@ -857,13 +729,12 @@ fun resolveLinenColors(
     scheme: LinenColorScheme,
     isDark: Boolean,
 ): LinenCobaltColors = when (scheme) {
-    LinenColorScheme.SOFT_BENTO -> if (isDark) SoftBentoDarkColors else SoftBentoLightColors
-    LinenColorScheme.PURE_MONO -> if (isDark) PureMonoDarkColors else PureMonoLightColors
+    LinenColorScheme.CLASSIC -> if (isDark) ClassicDarkColors else ClassicLightColors
     LinenColorScheme.CHRISTMAS -> if (isDark) ChristmasDarkColors else ChristmasLightColors
 }
 
-/** 兼容默认全局色板引用（指向默认预设：柔光雾紫） */
-val LightLinenCobaltColors: LinenCobaltColors = SoftBentoLightColors
+/** 兼容默认全局色板引用（指向默认预设：系统级经典） */
+val LightLinenCobaltColors: LinenCobaltColors = ClassicLightColors
 
 @Immutable
 data class LinenTypography(

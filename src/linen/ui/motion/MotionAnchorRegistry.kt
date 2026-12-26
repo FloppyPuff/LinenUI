@@ -2,6 +2,7 @@ package linen.ui.motion
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -97,6 +98,8 @@ class MotionAnchorRegistry {
         private set
     internal var captureCompleted: Boolean = false
         private set
+    internal var captureVersion: Long by mutableLongStateOf(0L)
+        private set
 
     /** 抓拍帧强制源卡片按压/高亮等绘制期缩放归 1f，防止快照带按压缩小位移污染 */
     internal var isCapturingSource: Boolean by mutableStateOf(false)
@@ -111,6 +114,7 @@ class MotionAnchorRegistry {
         captureTargetLayer = first?.value
         captureCompleted = false
         isCapturingSource = first != null
+        captureVersion += 1L
     }
 
     fun requestSourceCapture(key: String, layer: GraphicsLayer) {
@@ -638,8 +642,11 @@ private class MotionAnchorNode(
             drawContent()
             return
         }
+        // 固定先订阅 sourceAlpha 与 captureVersion，避免抓拍分支提前 return 丢 Snapshot 订阅或侧滑补采不触发重绘
+        val sourceAlpha = registry.sourceAlpha(key)
+        registry.captureVersion
         // 抓拍优先于 sourceAlpha 裁剪：深链直达后卡片锚点可能处于源槽隐藏状态，
-        // 收起前仍需录制其完整内容作为来源快照，保证返回动画与常规转场一致。
+        // 收起前仍需录制其完整内容作为来源快照，但录制完仍严格按 sourceAlpha 决定是否上屏，杜绝隐藏源卡 1 帧闪现。
         val pendingLayer = if (captureSnapshot) registry.pendingCaptureLayerFor(key) else null
         if (pendingLayer != null) {
             val layer = pendingLayer
@@ -654,11 +661,17 @@ private class MotionAnchorNode(
                     registry.isRecordingSourceContent = false
                 }
                 registry.markSourceCaptureCompleted(key)
-                drawLayer(layer)
+                if (sourceAlpha <= 0.001f) return
+                if (sourceAlpha < 0.999f) {
+                    layer.alpha = sourceAlpha
+                    drawLayer(layer)
+                    layer.alpha = 1f
+                } else {
+                    drawLayer(layer)
+                }
                 return
             }
         }
-        val sourceAlpha = registry.sourceAlpha(key)
         if (sourceAlpha <= 0.001f) return
         if (sourceAlpha < 0.999f) {
             sourcePaint.alpha = sourceAlpha

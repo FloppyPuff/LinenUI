@@ -1,5 +1,6 @@
 package linen.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -234,5 +235,43 @@ class LinenGlassBackdropTest {
             ButtonGlassMode.DISABLED_FLAT,
             resolveButtonGlassMode(true, true, false, false, 35, false, false),
         )
+    }
+
+    @Test
+    fun `glass layer record cache skips only when version geometry color and effect match`() {
+        val cache = GlassLayerRecordCache()
+        val effectA = Any()
+        val effectB = Any()
+        val paper = Color.White
+
+        // 首次与 sourceVersion == 0 必须录制
+        assertTrue(cache.needsRecord(0L, 10f, 20f, 100, 60, paper, effectA))
+        assertTrue(cache.needsRecord(1L, 10f, 20f, 100, 60, paper, effectA))
+
+        cache.markRecorded(1L, 10f, 20f, 100, 60, paper, effectA)
+        // 完全一致（含亚像素取整不变）直接跳过重录
+        assertFalse(cache.needsRecord(1L, 10.2f, 19.8f, 100, 60, paper, effectA))
+        // 源版本变化、坐标变化、尺寸变化、底色变化或 RenderEffect 引用变更均必须重录
+        assertTrue(cache.needsRecord(2L, 10f, 20f, 100, 60, paper, effectA))
+        assertTrue(cache.needsRecord(1L, 11f, 20f, 100, 60, paper, effectA))
+        assertTrue(cache.needsRecord(1L, 10f, 21f, 100, 60, paper, effectA))
+        assertTrue(cache.needsRecord(1L, 10f, 20f, 101, 60, paper, effectA))
+        assertTrue(cache.needsRecord(1L, 10f, 20f, 100, 61, paper, effectA))
+        assertTrue(cache.needsRecord(1L, 10f, 20f, 100, 60, Color.Black, effectA))
+        assertTrue(cache.needsRecord(1L, 10f, 20f, 100, 60, paper, effectB))
+        assertTrue(cache.needsRecord(1L, Float.NaN, 20f, 100, 60, paper, effectA))
+
+        cache.reset()
+        assertTrue(cache.needsRecord(1L, 10f, 20f, 100, 60, paper, effectA))
+    }
+
+    @Test
+    fun `glass layer record cache invalidates when non finite position is marked`() {
+        val cache = GlassLayerRecordCache()
+        val effect = Any()
+        cache.markRecorded(3L, 0f, 0f, 80, 40, Color.White, effect)
+        assertFalse(cache.needsRecord(3L, 0f, 0f, 80, 40, Color.White, effect))
+        cache.markRecorded(3L, Float.POSITIVE_INFINITY, 0f, 80, 40, Color.White, effect)
+        assertTrue(cache.needsRecord(3L, 0f, 0f, 80, 40, Color.White, effect))
     }
 }

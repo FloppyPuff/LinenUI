@@ -102,4 +102,27 @@ class LinenSliderMathTest {
         assertEquals(width - edgeInset - radius, sliderThumbLeftPx(width, edgeInset, radius, 1f), 1e-4f)
         assertEquals(0f, sliderThumbLeftPx(0f, edgeInset, radius, 0.5f), 0f)
     }
+
+    @Test
+    fun `rtl fraction mirroring and drag delta direction match layout direction`() {
+        assertEquals(0.25f, sliderEffectiveFraction(0.25f, isRtl = false), 1e-6f)
+        assertEquals(0.75f, sliderEffectiveFraction(0.25f, isRtl = true), 1e-6f)
+        assertEquals(1f, sliderEffectiveFraction(-0.5f, isRtl = true), 1e-6f)
+        assertEquals(0f, sliderEffectiveFraction(1.5f, isRtl = true), 1e-6f)
+        assertEquals(1f, sliderEffectiveFraction(Float.NaN, isRtl = true), 1e-6f)
+        assertEquals(12f, sliderDirectionalDeltaPx(12f, isRtl = false), 0f)
+        assertEquals(-12f, sliderDirectionalDeltaPx(12f, isRtl = true), 0f)
+    }
+
+    @Test
+    fun `safe range normalizes reversed and non finite bounds without throwing`() {
+        val reversed = sliderSafeRange(10f..2f)
+        assertEquals(2f, reversed.start, 0f)
+        assertEquals(10f, reversed.endInclusive, 0f)
+        assertEquals(0.5f, sliderFractionOf(6f, 10f..2f), 1e-6f)
+        assertEquals(6f, sliderAdvanceValue(6f, Float.NaN, 100f, 10f..2f), 1e-6f)
+        val nanBounds = sliderSafeRange(Float.NaN..Float.POSITIVE_INFINITY)
+        assertEquals(0f, nanBounds.start, 0f)
+        assertEquals(1f, nanBounds.endInclusive, 0f)
+    }
 }

@@ -65,7 +65,7 @@ class TabDockGeometrySyncTest {
     }
 
     @Test
-    fun `soft solid pill indicator palette maintains AA contrast across all six schemes`() {
+    fun `soft solid pill indicator palette maintains AA contrast across all four schemes`() {
         for (scheme in LinenColorScheme.entries) {
             for (isDark in listOf(false, true)) {
                 val colors = resolveLinenColors(scheme, isDark)

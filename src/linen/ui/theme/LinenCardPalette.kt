@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
 /**
- * 周课表低饱和矿物 6 色课程色盘（彻底解决深色模式下暖色发泥发浑问题）：
+ * 低饱和矿物 6 色卡片色盘（彻底解决深色模式下暖色发泥发浑问题）：
  * 1. 雾霾蓝（#3B6FD4）
  * 2. 鼠尾草绿（#2E855E）
  * 3. 暖琥珀（#C87A19）
@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.lerp
  * 5. 烟灰紫（#725AC1）
  * 6. 青石蓝（#277F8C）
  *
- * 历史课程中保存的旧 16 色种子会自动映射到对应色相的矿物色族，保证老数据无感升级且零发泥。
+ * 历史卡片中保存的旧 16 色种子会自动映射到对应色相的矿物色族，保证老数据无感升级且零发泥。
  */
 @Immutable
 data class LinenCardVisualStyle(
@@ -166,7 +166,7 @@ object LinenCardPalette {
         mineralTealStone to christmasHollyTeal,
     )
 
-    /** 6 色低饱和矿物课程种子色（用于自动轮换与课程编辑器色板） */
+    /** 6 色低饱和矿物卡片种子色（用于自动轮换与卡片编辑器色板） */
     val presetHexColors: List<String> = mineralSpecs.map { it.seedHex }
 
     /** 精确与历史种子色到 6 色矿物规范的映射表 */
@@ -198,18 +198,18 @@ object LinenCardPalette {
         "#6B788E" to mineralTealStone,
     )
 
-    /** 新建课程自动轮换取色（严格按 6 色矿物盘轮换） */
+    /** 新建卡片自动轮换取色（严格按 6 色矿物盘轮换） */
     fun pickNextColorHex(existingCount: Int): String {
         val index = existingCount.floorMod(presetHexColors.size)
         return presetHexColors[index]
     }
 
-    /** 将课程 HEX 种子色解析为适配浅/暗模式与当前配色方案的矿物课程块令牌 */
+    /** 将卡片 HEX 种子色解析为适配浅/暗模式与当前配色方案的矿物色块令牌 */
     fun resolveCardStyle(
         colorHex: String,
         isDark: Boolean,
         cardAlpha: Float = 0.94f,
-        scheme: LinenColorScheme = LinenColorScheme.SOFT_BENTO,
+        scheme: LinenColorScheme = LinenColorScheme.CLASSIC,
     ): LinenCardVisualStyle {
         val normalizedKey = "#" + colorHex.trim().removePrefix("#").uppercase()
         val clampedAlpha = cardAlpha.coerceIn(0.30f, 1.0f)
@@ -245,7 +245,7 @@ object LinenCardPalette {
         // 用户手动输入的自定义 HEX：采用同样低眩光、防发泥的明度收敛算法
         val seed = parseHexColorOrDefault(colorHex)
         return if (isDark) {
-            val darkBase = Color(0xFF1A1A24)
+            val darkBase = Color(0xFF1C1C1E)
             val container = lerp(darkBase, seed, 0.18f).copy(alpha = clampedAlpha)
             val accentBar = lerp(seed, Color(0xFFE6E8EE), 0.28f)
             val titleColor = lerp(seed, Color(0xFFE8ECF2), 0.76f)
@@ -272,7 +272,7 @@ object LinenCardPalette {
         }
     }
 
-    /** 非本周课程超低视觉噪音样式：极淡半透明底 + 柔和细虚线，确保第一眼聚焦本周真实课程 */
+    /** 非激活/次要条目超低视觉噪音样式：极淡半透明底 + 柔和细虚线，确保第一眼聚焦主内容 */
     fun resolveNonCurrentWeekStyle(
         colors: LinenCobaltColors,
         cardAlpha: Float = 0.94f,

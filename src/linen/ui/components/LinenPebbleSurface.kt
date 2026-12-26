@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -139,8 +140,8 @@ private fun Modifier.specularGlassOverlay(
     outerContourColor: Color? = null,
 ): Modifier = this.drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
-    val rimStroke = Stroke(width = (if (isDark) rimWidthDp else rimWidthDp * 1.45f).toPx())
-    val outerStroke = if (outerContourColor != null) Stroke(width = 0.8.dp.toPx()) else null
+    val rimStroke = Stroke(width = (if (isDark) rimWidthDp else rimWidthDp * 1.25f).toPx())
+    val outerStroke = if (outerContourColor != null) Stroke(width = 0.55.dp.toPx()) else null
     val outerContourBrush = if (outerContourColor != null) {
         if (isDark) {
             Brush.verticalGradient(
@@ -150,9 +151,9 @@ private fun Modifier.specularGlassOverlay(
         } else {
             val baseAlpha = outerContourColor.alpha
             Brush.verticalGradient(
-                0.00f to outerContourColor.copy(alpha = (baseAlpha * 0.72f).coerceAtMost(1f)),
+                0.00f to outerContourColor.copy(alpha = (baseAlpha * 0.75f).coerceAtMost(1f)),
                 0.50f to outerContourColor,
-                1.00f to outerContourColor.copy(alpha = (baseAlpha * 1.32f).coerceAtMost(1f)),
+                1.00f to outerContourColor.copy(alpha = (baseAlpha * 1.15f).coerceAtMost(1f)),
             )
         }
     } else {
@@ -171,22 +172,17 @@ private fun Modifier.specularGlassOverlay(
     } else {
         null
     }
-    val rimBrush = if (isDark) {
-        Brush.verticalGradient(
+    val rimBrush = Brush.linearGradient(
+        colorStops = arrayOf(
             0.00f to rimTopColor,
-            0.24f to rimMidColor,
-            0.78f to rimMidColor.copy(alpha = rimMidColor.alpha * 0.6f),
+            0.28f to rimMidColor,
+            0.52f to Color.Transparent,
+            0.78f to rimMidColor.copy(alpha = rimMidColor.alpha * 0.7f),
             1.00f to rimBottomColor,
-        )
-    } else {
-        // 浅色内侧顶光：集中在上沿，随后由最外缘暗调折边收口，避免白高光把按钮边缘擦糊
-        Brush.verticalGradient(
-            0.00f to rimTopColor,
-            0.34f to rimMidColor,
-            0.72f to Color.Transparent,
-            1.00f to rimBottomColor.copy(alpha = rimBottomColor.alpha * 0.45f),
-        )
-    }
+        ),
+        start = Offset.Zero,
+        end = Offset(size.width, size.height),
+    )
     onDrawWithContent {
         drawContent()
         if (sheenBrush != null) {
@@ -211,24 +207,25 @@ fun Modifier.linenObsidianSheenSurface(
 ): Modifier {
     val colors = LocalLinenColors.current
     val glassButtonsEnabled = LocalGlassButtonsEnabled.current
-    val fillBrush = Brush.verticalGradient(listOf(colors.anchorGradTop, colors.anchorGradBottom))
+    val fillBrush = remember(colors.anchorGradTop, colors.anchorGradBottom) {
+        Brush.verticalGradient(listOf(colors.anchorGradTop, colors.anchorGradBottom))
+    }
     val shadowShape = shape.shadowCompatibleShape()
     val base = if (elevation > 0.dp) {
         this.shadow(
             elevation = elevation,
             shape = shadowShape,
             clip = false,
-            ambientColor = colors.obsidian.copy(alpha = if (glassButtonsEnabled) 0.14f else 0.12f),
-            spotColor = colors.obsidian.copy(alpha = if (glassButtonsEnabled) 0.18f else 0.16f),
+            ambientColor = colors.obsidian.copy(alpha = if (glassButtonsEnabled) 0.10f else 0.12f),
+            spotColor = colors.obsidian.copy(alpha = if (glassButtonsEnabled) 0.14f else 0.16f),
         )
     } else {
         this
     }
     if (!glassButtonsEnabled) {
-        return base
+        return this
             .clip(shape)
-            .background(fillBrush, shape)
-            .border(0.75.dp, ObsidianTopLightBorderBrush, shape)
+            .background(backgroundColor, shape)
     }
     return base
         .clip(shape)
@@ -236,10 +233,10 @@ fun Modifier.linenObsidianSheenSurface(
         .specularGlassOverlay(
             shape = shape,
             isDark = false,
-            sheenTopAlpha = 0.09f,
-            rimTopColor = Color.White.copy(alpha = 0.30f),
-            rimMidColor = Color.White.copy(alpha = 0.08f),
-            rimBottomColor = Color.White.copy(alpha = 0.14f),
+            sheenTopAlpha = 0.11f,
+            rimTopColor = Color.White.copy(alpha = 0.34f),
+            rimMidColor = Color.White.copy(alpha = 0.06f),
+            rimBottomColor = Color.White.copy(alpha = 0.18f),
             rimWidthDp = 0.8.dp,
         )
 }
@@ -254,23 +251,30 @@ fun Modifier.linenPearlAnchorSurface(
 ): Modifier {
     val colors = LocalLinenColors.current
     val glassButtonsEnabled = LocalGlassButtonsEnabled.current
-    val fillBrush = Brush.verticalGradient(listOf(colors.anchorGradTop, colors.anchorGradBottom))
+    val fillBrush = remember(colors.anchorGradTop, colors.anchorGradBottom, glassButtonsEnabled) {
+        if (glassButtonsEnabled) {
+            Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE6E7EC)))
+        } else {
+            Brush.verticalGradient(listOf(colors.anchorGradTop, colors.anchorGradBottom))
+        }
+    }
     val shadowShape = shape.shadowCompatibleShape()
-    val base = if (elevation > 0.dp) {
+    val effectiveElevation = if (glassButtonsEnabled) elevation.coerceAtMost(6.dp) else elevation
+    val base = if (effectiveElevation > 0.dp) {
         this.shadow(
-            elevation = elevation,
+            elevation = effectiveElevation,
             shape = shadowShape,
             clip = false,
-            ambientColor = Color.Black.copy(alpha = if (glassButtonsEnabled) 0.28f else 0.26f),
-            spotColor = Color.Black.copy(alpha = if (glassButtonsEnabled) 0.36f else 0.34f),
+            ambientColor = Color.Black.copy(alpha = if (glassButtonsEnabled) 0.20f else 0.26f),
+            spotColor = Color.Black.copy(alpha = if (glassButtonsEnabled) 0.28f else 0.34f),
         )
     } else {
         this
     }
     if (!glassButtonsEnabled) {
-        return base
+        return this
             .clip(shape)
-            .background(fillBrush, shape)
+            .background(colors.invertedBg, shape)
     }
     return base
         .clip(shape)
@@ -278,10 +282,10 @@ fun Modifier.linenPearlAnchorSurface(
         .specularGlassOverlay(
             shape = shape,
             isDark = false,
-            sheenTopAlpha = 0.16f,
-            rimTopColor = Color.White.copy(alpha = 0.88f),
-            rimMidColor = Color.White.copy(alpha = 0.24f),
-            rimBottomColor = Color.White.copy(alpha = 0.40f),
+            sheenTopAlpha = 0.10f,
+            rimTopColor = Color.White.copy(alpha = 0.75f),
+            rimMidColor = Color.White.copy(alpha = 0.20f),
+            rimBottomColor = Color.White.copy(alpha = 0.28f),
             rimWidthDp = 0.75.dp,
         )
 }
@@ -303,15 +307,19 @@ fun Modifier.linenBentoCardSurface(
 ): Modifier {
     val colors = LocalLinenColors.current
     val shadowShape = shape.shadowCompatibleShape()
+    val useCardShadow = when {
+        !colors.isDark -> colors.lightCardHasShadow && elevation > 0.dp
+        else -> colors.lightCardHasShadow && elevation > 0.dp
+    }
     val withShadow = when {
-        !colors.isDark && colors.lightCardHasShadow && elevation > 0.dp -> this.shadow(
+        !colors.isDark && useCardShadow -> this.shadow(
             elevation = elevation,
             shape = shadowShape,
             clip = false,
             ambientColor = colors.shadowTint.copy(alpha = 0.075f),
             spotColor = colors.shadowTint.copy(alpha = 0.095f),
         )
-        colors.isDark && elevation > 0.dp -> this.shadow(
+        colors.isDark && colors.paper != Color.Black && elevation > 0.dp -> this.shadow(
             elevation = (elevation * 0.72f).coerceAtMost(10.dp),
             shape = shadowShape,
             clip = false,
@@ -326,23 +334,20 @@ fun Modifier.linenBentoCardSurface(
         withShadow.background(backgroundColor, shape)
     }
     return when {
-        colors.isDark && darkBorderWidth > 0.dp -> {
-            if (darkBorderColor != Color.Transparent) {
-                filled.border(darkBorderWidth, darkBorderColor, shape)
-            } else {
-                filled.border(darkBorderWidth, DarkCardTopHairlineBrush, shape)
-            }
+        colors.isDark && darkBorderWidth > 0.dp && darkBorderColor != Color.Transparent -> {
+            filled.border(darkBorderWidth, darkBorderColor, shape)
         }
-        !colors.isDark -> {
-            // 浅色卡片顶轻底实折边微描边：极简黑白无影白底卡轮廓利落，柔光/圣诞白卡边缘同样清晰不飘
-            val topAlpha = if (colors.lightCardHasShadow) 0.07f else 0.09f
-            val midAlpha = if (colors.lightCardHasShadow) 0.10f else 0.12f
-            val bottomAlpha = if (colors.lightCardHasShadow) 0.145f else 0.165f
-            val lightCardEdgeBrush = Brush.verticalGradient(
-                0.00f to colors.shadowTint.copy(alpha = topAlpha),
-                0.52f to colors.shadowTint.copy(alpha = midAlpha),
-                1.00f to colors.shadowTint.copy(alpha = bottomAlpha),
-            )
+        colors.isDark && darkBorderWidth > 0.dp && colors.paper != Color.Black -> {
+            filled.border(darkBorderWidth, DarkCardTopHairlineBrush, shape)
+        }
+        !colors.isDark && colors.lightCardHasShadow -> {
+            val lightCardEdgeBrush = remember(colors.shadowTint) {
+                Brush.verticalGradient(
+                    0.00f to colors.shadowTint.copy(alpha = 0.07f),
+                    0.52f to colors.shadowTint.copy(alpha = 0.10f),
+                    1.00f to colors.shadowTint.copy(alpha = 0.145f),
+                )
+            }
             filled.border(0.75.dp, lightCardEdgeBrush, shape)
         }
         else -> filled
@@ -368,56 +373,58 @@ fun Modifier.linenPebbleSurface(
         )
     }
     if (!colors.isDark) {
-        val lightContour = if (colors.floatingIslandLightBorder != Color.Transparent) {
-            colors.floatingIslandLightBorder.copy(alpha = colors.floatingIslandLightBorder.alpha.coerceAtLeast(0.14f))
-        } else {
-            colors.shadowTint.copy(alpha = 0.145f)
-        }
+        val lightContour = colors.shadowTint.copy(alpha = 0.075f)
         return when (tone) {
             LinenPebbleTone.SECONDARY -> {
-                val topFill = lerp(colors.floatingIslandTop, Color.White, 0.45f)
-                val botFill = lerp(colors.floatingIslandBottom, colors.paper, 0.22f)
+                val fillBrush = remember(colors.floatingIslandTop, colors.floatingIslandBottom, colors.paper) {
+                    val topFill = lerp(colors.floatingIslandTop, Color.White, 0.45f)
+                    val botFill = lerp(colors.floatingIslandBottom, colors.paper, 0.22f)
+                    Brush.verticalGradient(listOf(topFill, botFill))
+                }
                 this
                     .shadow(
-                        elevation = if (colors.lightCardHasShadow) 10.dp else 5.dp,
+                        elevation = if (colors.lightCardHasShadow) 8.dp else 4.dp,
                         shape = shadowShape,
                         clip = false,
-                        ambientColor = colors.shadowTint.copy(alpha = if (colors.lightCardHasShadow) 0.08f else 0.055f),
-                        spotColor = colors.shadowTint.copy(alpha = if (colors.lightCardHasShadow) 0.12f else 0.085f),
+                        ambientColor = colors.shadowTint.copy(alpha = 0.035f),
+                        spotColor = colors.shadowTint.copy(alpha = 0.065f),
                     )
                     .clip(shape)
-                    .background(Brush.verticalGradient(listOf(topFill, botFill)), shape)
-                    .specularGlassOverlay(
-                        shape = shape,
-                        isDark = false,
-                        sheenTopAlpha = 0.18f,
-                        rimTopColor = Color.White.copy(alpha = 0.92f),
-                        rimMidColor = Color.White.copy(alpha = 0.32f),
-                        rimBottomColor = Color.White.copy(alpha = 0.45f),
-                        rimWidthDp = 0.85.dp,
-                        outerContourColor = lightContour,
-                    )
-            }
-            LinenPebbleTone.ELEVATED -> {
-                val topFill = lerp(colors.elevatedIslandTop, Color.White, 0.50f)
-                val botFill = lerp(colors.elevatedIslandBottom, colors.paper, 0.20f)
-                this
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = shadowShape,
-                        clip = false,
-                        ambientColor = colors.shadowTint.copy(alpha = 0.09f),
-                        spotColor = colors.shadowTint.copy(alpha = 0.135f),
-                    )
-                    .clip(shape)
-                    .background(Brush.verticalGradient(listOf(topFill, botFill)), shape)
+                    .background(fillBrush, shape)
                     .specularGlassOverlay(
                         shape = shape,
                         isDark = false,
                         sheenTopAlpha = 0.20f,
                         rimTopColor = Color.White.copy(alpha = 0.94f),
-                        rimMidColor = Color.White.copy(alpha = 0.34f),
-                        rimBottomColor = Color.White.copy(alpha = 0.48f),
+                        rimMidColor = Color.White.copy(alpha = 0.30f),
+                        rimBottomColor = Color.White.copy(alpha = 0.56f),
+                        rimWidthDp = 0.85.dp,
+                        outerContourColor = lightContour,
+                    )
+            }
+            LinenPebbleTone.ELEVATED -> {
+                val fillBrush = remember(colors.elevatedIslandTop, colors.elevatedIslandBottom, colors.paper) {
+                    val topFill = lerp(colors.elevatedIslandTop, Color.White, 0.50f)
+                    val botFill = lerp(colors.elevatedIslandBottom, colors.paper, 0.20f)
+                    Brush.verticalGradient(listOf(topFill, botFill))
+                }
+                this
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = shadowShape,
+                        clip = false,
+                        ambientColor = colors.shadowTint.copy(alpha = 0.045f),
+                        spotColor = colors.shadowTint.copy(alpha = 0.085f),
+                    )
+                    .clip(shape)
+                    .background(fillBrush, shape)
+                    .specularGlassOverlay(
+                        shape = shape,
+                        isDark = false,
+                        sheenTopAlpha = 0.22f,
+                        rimTopColor = Color.White.copy(alpha = 0.95f),
+                        rimMidColor = Color.White.copy(alpha = 0.32f),
+                        rimBottomColor = Color.White.copy(alpha = 0.58f),
                         rimWidthDp = 0.85.dp,
                         outerContourColor = lightContour,
                     )
@@ -425,37 +432,32 @@ fun Modifier.linenPebbleSurface(
             LinenPebbleTone.HIGH_CONTRAST -> this.linenObsidianSheenSurface(
                 shape = shape,
                 backgroundColor = colors.obsidian,
-                elevation = 10.dp,
+                elevation = 8.dp,
             )
             LinenPebbleTone.CARD_SECONDARY,
             LinenPebbleTone.ACCENT,
             LinenPebbleTone.DANGER,
             -> {
                 val fill = pebbleFill(colors, tone)
-                val topFill = lerp(fill.top, Color.White, 0.24f)
-                val botFill = fill.bottom
+                val fillBrush = remember(fill.top, fill.bottom) {
+                    val topFill = lerp(fill.top, Color.White, 0.28f)
+                    Brush.verticalGradient(listOf(topFill, fill.bottom))
+                }
                 val semanticContour = when (tone) {
-                    LinenPebbleTone.ACCENT -> colors.cardActionAccentFg.copy(alpha = 0.20f)
-                    LinenPebbleTone.DANGER -> colors.danger.copy(alpha = 0.20f)
-                    else -> colors.shadowTint.copy(alpha = 0.14f)
+                    LinenPebbleTone.ACCENT -> colors.cardActionAccentFg.copy(alpha = 0.10f)
+                    LinenPebbleTone.DANGER -> colors.danger.copy(alpha = 0.10f)
+                    else -> colors.shadowTint.copy(alpha = 0.065f)
                 }
                 this
-                    .shadow(
-                        elevation = 3.dp,
-                        shape = shadowShape,
-                        clip = false,
-                        ambientColor = colors.shadowTint.copy(alpha = 0.055f),
-                        spotColor = colors.shadowTint.copy(alpha = 0.08f),
-                    )
                     .clip(shape)
-                    .background(Brush.verticalGradient(listOf(topFill, botFill)), shape)
+                    .background(fillBrush, shape)
                     .specularGlassOverlay(
                         shape = shape,
                         isDark = false,
-                        sheenTopAlpha = 0.14f,
-                        rimTopColor = Color.White.copy(alpha = 0.84f),
-                        rimMidColor = Color.White.copy(alpha = 0.24f),
-                        rimBottomColor = Color.White.copy(alpha = 0.36f),
+                        sheenTopAlpha = 0.22f,
+                        rimTopColor = Color.White.copy(alpha = 0.92f),
+                        rimMidColor = Color.White.copy(alpha = 0.22f),
+                        rimBottomColor = Color.White.copy(alpha = 0.48f),
                         rimWidthDp = borderWidth,
                         outerContourColor = semanticContour,
                     )
@@ -467,32 +469,30 @@ fun Modifier.linenPebbleSurface(
     }
     val fill = pebbleFill(colors, tone)
     val isFloatingIsland = tone == LinenPebbleTone.SECONDARY || tone == LinenPebbleTone.ELEVATED
-    val topFill = if (isFloatingIsland) {
-        lerp(colors.paper, fill.top, 0.72f)
-    } else {
-        lerp(fill.top, Color.White, 0.035f)
-    }
-    val botFill = if (isFloatingIsland) {
-        lerp(colors.paper, fill.bottom, 0.86f)
-    } else {
-        fill.bottom
+    val darkFillBrush = remember(fill.top, fill.bottom, isFloatingIsland) {
+        val topFill = if (isFloatingIsland) {
+            lerp(fill.top, Color.White, 0.04f)
+        } else {
+            lerp(fill.top, Color.White, 0.035f)
+        }
+        Brush.verticalGradient(listOf(topFill, fill.bottom))
     }
     val rimTop = when (tone) {
-        LinenPebbleTone.ACCENT -> colors.lavenderPeak.copy(alpha = 0.34f)
-        LinenPebbleTone.DANGER -> colors.danger.copy(alpha = 0.32f)
-        LinenPebbleTone.CARD_SECONDARY -> Color.White.copy(alpha = 0.18f)
-        else -> Color.White.copy(alpha = 0.24f)
+        LinenPebbleTone.ACCENT -> colors.lavenderPeak.copy(alpha = 0.22f)
+        LinenPebbleTone.DANGER -> colors.danger.copy(alpha = 0.22f)
+        LinenPebbleTone.CARD_SECONDARY -> Color.White.copy(alpha = 0.16f)
+        else -> Color.White.copy(alpha = 0.22f)
     }
     val rimMid = when (tone) {
-        LinenPebbleTone.ACCENT -> colors.lavenderPeak.copy(alpha = 0.08f)
-        LinenPebbleTone.DANGER -> colors.danger.copy(alpha = 0.08f)
-        else -> Color.White.copy(alpha = 0.045f)
+        LinenPebbleTone.ACCENT -> colors.lavenderPeak.copy(alpha = 0.05f)
+        LinenPebbleTone.DANGER -> colors.danger.copy(alpha = 0.05f)
+        else -> Color.White.copy(alpha = 0.03f)
     }
     val rimBottom = when (tone) {
-        LinenPebbleTone.ACCENT -> colors.lavenderPeak.copy(alpha = 0.12f)
+        LinenPebbleTone.ACCENT -> colors.lavenderPeak.copy(alpha = 0.11f)
         LinenPebbleTone.DANGER -> colors.danger.copy(alpha = 0.11f)
-        LinenPebbleTone.CARD_SECONDARY -> Color.White.copy(alpha = 0.06f)
-        else -> Color.White.copy(alpha = 0.12f)
+        LinenPebbleTone.CARD_SECONDARY -> Color.White.copy(alpha = 0.08f)
+        else -> Color.White.copy(alpha = 0.11f)
     }
     return this
         .then(
@@ -509,19 +509,19 @@ fun Modifier.linenPebbleSurface(
             },
         )
         .clip(shape)
-        .background(Brush.verticalGradient(listOf(topFill, botFill)), shape)
+        .background(darkFillBrush, shape)
         .specularGlassOverlay(
             shape = shape,
             isDark = true,
-            sheenTopAlpha = if (isFloatingIsland) 0.025f else 0.02f,
+            sheenTopAlpha = if (isFloatingIsland) 0.05f else 0.04f,
             rimTopColor = rimTop,
             rimMidColor = rimMid,
             rimBottomColor = rimBottom,
-            rimWidthDp = 0.75.dp,
+            rimWidthDp = 0.65.dp,
         )
 }
 
-/** 原版实体卵石材质实现（在关闭「玻璃按钮」开关时 100% 精准回退，零高光玻璃棱边）。 */
+/** 系统级非玻璃实体表面（关闭「玻璃按钮」开关时精准呈现 iOS / ColorOS 原生无影实色与极简发丝浮岛质感）。 */
 @Composable
 private fun Modifier.classicLinenPebbleSurface(
     colors: LinenCobaltColors,
@@ -531,77 +531,64 @@ private fun Modifier.classicLinenPebbleSurface(
     borderWidth: Dp,
 ): Modifier {
     if (!colors.isDark) {
-        val lightIslandEdge = Brush.verticalGradient(
-            0.00f to colors.shadowTint.copy(alpha = 0.10f),
-            0.50f to colors.shadowTint.copy(alpha = 0.135f),
-            1.00f to colors.shadowTint.copy(alpha = 0.185f),
-        )
         return when (tone) {
             LinenPebbleTone.SECONDARY -> this
                 .shadow(
-                    elevation = if (colors.lightCardHasShadow) 10.dp else 4.dp,
+                    elevation = 2.dp,
                     shape = shadowShape,
                     clip = false,
-                    ambientColor = colors.shadowTint.copy(alpha = if (colors.lightCardHasShadow) 0.09f else 0.055f),
-                    spotColor = colors.shadowTint.copy(alpha = if (colors.lightCardHasShadow) 0.13f else 0.08f),
+                    ambientColor = Color.Black.copy(alpha = 0.025f),
+                    spotColor = Color.Black.copy(alpha = 0.045f),
                 )
+                .clip(shape)
                 .background(colors.floatingIslandTop, shape)
-                .border(0.75.dp, lightIslandEdge, shape)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.06f), shape)
             LinenPebbleTone.ELEVATED -> this
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 6.dp,
                     shape = shadowShape,
                     clip = false,
-                    ambientColor = colors.shadowTint.copy(alpha = 0.10f),
-                    spotColor = colors.shadowTint.copy(alpha = 0.14f),
+                    ambientColor = Color.Black.copy(alpha = 0.04f),
+                    spotColor = Color.Black.copy(alpha = 0.08f),
                 )
+                .clip(shape)
                 .background(colors.elevatedIslandTop, shape)
-                .border(0.75.dp, lightIslandEdge, shape)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.07f), shape)
             LinenPebbleTone.HIGH_CONTRAST -> this.linenObsidianSheenSurface(
                 shape = shape,
                 backgroundColor = colors.obsidian,
-                elevation = 10.dp,
+                elevation = 0.dp,
             )
-            else -> {
-                val fill = pebbleFill(colors, tone)
-                val semanticEdge = when (tone) {
-                    LinenPebbleTone.ACCENT -> Brush.verticalGradient(
-                        0.00f to colors.cardActionAccentFg.copy(alpha = 0.14f),
-                        1.00f to colors.cardActionAccentFg.copy(alpha = 0.24f),
-                    )
-                    LinenPebbleTone.DANGER -> Brush.verticalGradient(
-                        0.00f to colors.danger.copy(alpha = 0.14f),
-                        1.00f to colors.danger.copy(alpha = 0.24f),
-                    )
-                    else -> lightIslandEdge
-                }
-                this
-                    .shadow(
-                        elevation = 2.dp,
-                        shape = shadowShape,
-                        clip = false,
-                        ambientColor = colors.shadowTint.copy(alpha = 0.045f),
-                        spotColor = colors.shadowTint.copy(alpha = 0.065f),
-                    )
-                    .background(Brush.verticalGradient(listOf(fill.top, fill.bottom)), shape)
-                    .border(0.75.dp, semanticEdge, shape)
-            }
+            LinenPebbleTone.CARD_SECONDARY -> this
+                .clip(shape)
+                .background(colors.cardActionNeutralBg, shape)
+            LinenPebbleTone.ACCENT -> this
+                .clip(shape)
+                .background(colors.cardActionAccentBg, shape)
+            LinenPebbleTone.DANGER -> this
+                .clip(shape)
+                .background(colors.dangerSoft, shape)
         }
     }
-    if (tone == LinenPebbleTone.HIGH_CONTRAST) {
-        return this.linenPearlAnchorSurface(shape = shape, elevation = 8.dp)
+    return when (tone) {
+        LinenPebbleTone.HIGH_CONTRAST -> this.linenPearlAnchorSurface(shape = shape, elevation = 0.dp)
+        LinenPebbleTone.SECONDARY -> this
+            .clip(shape)
+            .background(colors.floatingIslandTop, shape)
+        LinenPebbleTone.ELEVATED -> this
+            .clip(shape)
+            .background(colors.elevatedIslandTop, shape)
+            .border(0.5.dp, Color.White.copy(alpha = 0.07f), shape)
+        LinenPebbleTone.CARD_SECONDARY -> this
+            .clip(shape)
+            .background(colors.cardActionNeutralBg, shape)
+        LinenPebbleTone.ACCENT -> this
+            .clip(shape)
+            .background(colors.cardActionAccentBg, shape)
+        LinenPebbleTone.DANGER -> this
+            .clip(shape)
+            .background(colors.dangerSoft, shape)
     }
-    val fill = pebbleFill(colors, tone)
-    val border = pebbleBorder(colors, tone)
-    val resolvedDarkBorderWidth = when (tone) {
-        LinenPebbleTone.SECONDARY, LinenPebbleTone.ELEVATED -> 0.5.dp
-        else -> borderWidth
-    }
-    return this
-        .background(Brush.verticalGradient(listOf(fill.top, fill.bottom)), shape)
-        .then(
-            if (border != null) Modifier.border(resolvedDarkBorderWidth, border, shape) else Modifier,
-        )
 }
 
 /** 供 motionAnchor.surfaceColor 使用的实体基色（100% 跟随当前配色 Token，确保起飞/落位零色差）。 */

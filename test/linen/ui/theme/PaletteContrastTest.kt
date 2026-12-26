@@ -6,7 +6,7 @@ import org.junit.Test
 import kotlin.math.pow
 
 /**
- * 全站 6 套主题色票 × 12 套卡片色盘 WCAG 2.1 相对亮度对比度回归守护。
+ * 全站 4 套主题色票 × 12 套卡片色盘 WCAG 2.1 相对亮度对比度回归守护。
  */
 class PaletteContrastTest {
 
@@ -48,7 +48,7 @@ class PaletteContrastTest {
     }
 
     @Test
-    fun `all six theme palettes pass WCAG AA contrast for text, accents, and semantics`() {
+    fun `all four theme palettes pass WCAG AA contrast for text, accents, and semantics`() {
         for (scheme in LinenColorScheme.entries) {
             for (isDark in listOf(false, true)) {
                 val c = resolveLinenColors(scheme = scheme, isDark = isDark)
@@ -77,7 +77,7 @@ class PaletteContrastTest {
 
     @Test
     fun `all twelve card palette presets pass AA contrast for titles and subtitles`() {
-        for (scheme in listOf(LinenColorScheme.SOFT_BENTO, LinenColorScheme.CHRISTMAS)) {
+        for (scheme in listOf(LinenColorScheme.CLASSIC, LinenColorScheme.CHRISTMAS)) {
             for (isDark in listOf(false, true)) {
                 val baseColors = resolveLinenColors(scheme = scheme, isDark = isDark)
                 for (hex in LinenCardPalette.presetHexColors) {
@@ -97,12 +97,16 @@ class PaletteContrastTest {
     }
 
     @Test
-    fun `color scheme dark accent previews match resolved dark palette cobalt tokens`() {
-        assertTrue(LinenColorScheme.SOFT_BENTO.darkAccentPreview == SoftBentoDarkColors.cobalt)
-        assertTrue(LinenColorScheme.PURE_MONO.darkAccentPreview == PureMonoDarkColors.cobalt)
+    fun `color scheme accent previews match resolved palette tokens and classic invariants hold`() {
+        assertTrue(LinenColorScheme.CLASSIC.darkAccentPreview == ClassicDarkColors.cobalt)
         assertTrue(LinenColorScheme.CHRISTMAS.darkAccentPreview == ChristmasDarkColors.cobalt)
-        assertTrue(LinenColorScheme.SOFT_BENTO.lightAccentPreview == SoftBentoLightColors.cobalt)
-        assertTrue(LinenColorScheme.PURE_MONO.lightAccentPreview == PureMonoLightColors.cobalt)
+        assertTrue(LinenColorScheme.CLASSIC.lightAccentPreview == ClassicLightColors.cobalt)
         assertTrue(LinenColorScheme.CHRISTMAS.lightAccentPreview == ChristmasLightColors.cobalt)
+
+        // 系统级经典配色不变量：浅色 iOS/ColorOS 分组灰无阴影浮卡；深色 OLED 纯黑画布
+        assertTrue(!ClassicLightColors.lightCardHasShadow)
+        assertTrue(!ClassicDarkColors.lightCardHasShadow)
+        assertTrue(ClassicLightColors.paper == Color(0xFFF2F2F7))
+        assertTrue(ClassicDarkColors.paper == Color(0xFF000000))
     }
 }

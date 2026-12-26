@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -126,6 +127,64 @@ private class SegmentedGestureState(initialTarget: Int) {
     var lastAnimatedTarget: Int = initialTarget
 }
 
+/** 分段胶囊滑块在轨道内的安全包围盒（严格钳制在 `[trackPad, width - trackPad]` 内）。 */
+internal data class SegmentedThumbBounds(
+    val leftPx: Float,
+    val topPx: Float,
+    val widthPx: Float,
+    val heightPx: Float,
+) {
+    val rightPx: Float get() = leftPx + widthPx
+    val bottomPx: Float get() = topPx + heightPx
+}
+
+/**
+ * 纯 JVM 可测的分段滑块边界钳制计算：
+ * 弹簧过冲、拖拽越界或按压放大时将左右边严格贴壁收敛在轨道内边距中，绝不冲出轨道边界。
+ */
+internal fun computeSegmentedThumbBounds(
+    totalWidthPx: Float,
+    totalHeightPx: Float,
+    trackPadPx: Float,
+    count: Int,
+    visualProgress: Float,
+    widthSlots: Float,
+    pressScale: Float,
+    reducedMotion: Boolean,
+): SegmentedThumbBounds {
+    val minLeft = trackPadPx
+    val maxRight = (totalWidthPx - trackPadPx).coerceAtLeast(minLeft)
+    val contentW = (maxRight - minLeft).coerceAtLeast(1f)
+    val contentH = (totalHeightPx - trackPadPx * 2f).coerceAtLeast(1f)
+    val slotW = contentW / count.coerceAtLeast(1)
+    val clampedWidthSlots = widthSlots.coerceIn(0.86f, 1.16f)
+    val stretchExtra = (clampedWidthSlots - 1f).coerceAtLeast(0f)
+    val squashY = (1f - stretchExtra * 0.55f).coerceIn(0.93f, 1f)
+    val press = if (reducedMotion) 1f else pressScale.coerceIn(0.90f, 1.04f)
+    val centerX = minLeft + (visualProgress + 0.5f) * slotW
+    val minThumbW = minOf(contentW, contentH * 0.75f)
+    val rawW = (clampedWidthSlots * slotW * press).coerceIn(minThumbW, contentW)
+    val rawLeft = centerX - rawW * 0.5f
+    val rawRight = centerX + rawW * 0.5f
+    var left = rawLeft.coerceIn(minLeft, maxRight)
+    var right = rawRight.coerceIn(minLeft, maxRight)
+    if (right - left < minThumbW) {
+        if (left <= minLeft + 0.5f) {
+            right = (minLeft + minThumbW).coerceAtMost(maxRight)
+        } else {
+            left = (maxRight - minThumbW).coerceAtLeast(minLeft)
+        }
+    }
+    val thumbH = (contentH * squashY * press).coerceIn(contentH * 0.75f, contentH)
+    val thumbTop = (totalHeightPx - thumbH) * 0.5f
+    return SegmentedThumbBounds(
+        leftPx = left,
+        topPx = thumbTop,
+        widthPx = (right - left).coerceAtLeast(0f),
+        heightPx = thumbH,
+    )
+}
+
 @Composable
 fun LinenSegmentedPillRow(
     options: List<String>,
@@ -135,6 +194,7 @@ fun LinenSegmentedPillRow(
 ) {
     if (options.isEmpty()) return
     val colors = LocalLinenColors.current
+    val glassButtonsEnabled = LocalGlassButtonsEnabled.current
     val haptics = LocalLinenHaptics.current
     val effectiveSpeed = rememberEffectiveMotionSpeed()
     val reducedMotion = rememberReducedMotion()
@@ -256,44 +316,52 @@ fun LinenSegmentedPillRow(
         label = "segPillAlpha",
     )
 
-    val trackBrush = if (colors.isDark) {
-        SolidColor(colors.recessedTrack)
-    } else {
-        SolidColor(colors.well)
+    val trackBrush = remember(colors.isDark, colors.recessedTrack, colors.well) {
+        if (colors.isDark) {
+            SolidColor(colors.recessedTrack)
+        } else {
+            SolidColor(colors.well)
+        }
     }
     val trackBorderColor = if (colors.isDark) {
         Color.White.copy(alpha = 0.06f)
     } else {
         colors.shadowTint.copy(alpha = 0.065f)
     }
-    val thumbBrush = if (colors.isDark) {
-        Brush.verticalGradient(
-            listOf(
-                lerpColor(colors.segmentedThumbBg, Color.White, 0.04f),
-                colors.segmentedThumbBg,
-            ),
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color.White,
-                lerpColor(Color.White, colors.paper, 0.24f),
-            ),
-        )
+    val thumbBrush = remember(colors.isDark, colors.segmentedThumbBg, colors.paper, glassButtonsEnabled) {
+        if (!glassButtonsEnabled) {
+            SolidColor(if (colors.isDark) colors.segmentedThumbBg else Color.White)
+        } else if (colors.isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    lerpColor(colors.segmentedThumbBg, Color.White, 0.04f),
+                    colors.segmentedThumbBg,
+                ),
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White,
+                    lerpColor(Color.White, colors.paper, 0.24f),
+                ),
+            )
+        }
     }
-    val thumbBorderBrush = if (colors.isDark) {
-        Brush.verticalGradient(
-            0.00f to Color.White.copy(alpha = 0.22f),
-            0.28f to Color.White.copy(alpha = 0.045f),
-            0.78f to Color.White.copy(alpha = 0.03f),
-            1.00f to Color.White.copy(alpha = 0.10f),
-        )
-    } else {
-        Brush.linearGradient(
-            0.00f to Color.White.copy(alpha = 0.94f),
-            0.40f to Color.White.copy(alpha = 0.34f),
-            1.00f to colors.shadowTint.copy(alpha = 0.08f),
-        )
+    val thumbBorderBrush = remember(colors.isDark, colors.shadowTint) {
+        if (colors.isDark) {
+            Brush.verticalGradient(
+                0.00f to Color.White.copy(alpha = 0.22f),
+                0.28f to Color.White.copy(alpha = 0.045f),
+                0.78f to Color.White.copy(alpha = 0.03f),
+                1.00f to Color.White.copy(alpha = 0.10f),
+            )
+        } else {
+            Brush.linearGradient(
+                0.00f to Color.White.copy(alpha = 0.94f),
+                0.40f to Color.White.copy(alpha = 0.34f),
+                1.00f to colors.shadowTint.copy(alpha = 0.08f),
+            )
+        }
     }
     val selectedFg = colors.ink
     val unselectedFg = colors.secondary
@@ -320,8 +388,15 @@ fun LinenSegmentedPillRow(
         modifier = modifier
             .fillMaxWidth()
             .height(38.dp)
+            .clip(CircleShape)
             .background(trackBrush, CircleShape)
-            .border(0.55.dp, trackBorderColor, CircleShape)
+            .then(
+                if (glassButtonsEnabled) {
+                    Modifier.border(0.55.dp, trackBorderColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .pointerInput(count, isRtl, effectiveSpeed, reducedMotion) {
                 if (count <= 1) return@pointerInput
                 val touchSlop = viewConfiguration.touchSlop
@@ -556,31 +631,38 @@ fun LinenSegmentedPillRow(
                     if (alpha > 0.005f && count > 0) {
                         val widthSlots = (rightEdgeVisual - leftEdgeVisual).coerceIn(0.86f, 1.16f)
                         val stretchExtra = (widthSlots - 1f).coerceAtLeast(0f)
-                        val squashY = (1f - stretchExtra * 0.55f).coerceIn(0.93f, 1f)
-                        val press = if (reducedMotion) 1f else pressScale.value.coerceIn(0.9f, 1.08f)
+                        val press = if (reducedMotion) 1f else pressScale.value.coerceIn(0.90f, 1.04f)
                         val maxCenterIndex = (count - 1).toFloat()
                         val visualProgress = if (isRtl) maxCenterIndex - progress else progress
-                        val centerX = trackPad + (visualProgress + 0.5f) * slotW
-                        val thumbW = (widthSlots * slotW * press).coerceAtLeast(contentH * 0.5f)
-                        val thumbH = (contentH * squashY * press).coerceAtMost(size.height)
-                        val thumbLeft = centerX - thumbW / 2f
-                        val thumbTop = (size.height - thumbH) / 2f
+                        val thumbBounds = computeSegmentedThumbBounds(
+                            totalWidthPx = size.width,
+                            totalHeightPx = size.height,
+                            trackPadPx = trackPad,
+                            count = count,
+                            visualProgress = visualProgress,
+                            widthSlots = widthSlots,
+                            pressScale = press,
+                            reducedMotion = reducedMotion,
+                        )
+                        val thumbLeft = thumbBounds.leftPx
+                        val thumbTop = thumbBounds.topPx
+                        val thumbW = thumbBounds.widthPx
+                        val thumbH = thumbBounds.heightPx
                         val radius = thumbH / 2f
                         val lift = (
                             (press - 1f).coerceAtLeast(0f) * 0.7f + stretchExtra * 0.25f
                             ).coerceIn(0f, 0.35f)
+                        val shadowOffsetY = (1.2.dp + 0.9.dp * lift).toPx()
+                            .coerceAtMost((size.height - thumbBounds.bottomPx).coerceAtLeast(0f))
 
-                        // 统一 Specular Glass 单层克制悬浮微影（告别双层手绘假影）
+                        // 统一 Specular Glass 单层克制悬浮微影（告别双层手绘假影，并钳制在轨道底缘内）
                         drawRoundRect(
                             color = if (colors.isDark) {
-                                Color.Black.copy(alpha = (0.22f + lift * 0.10f) * alpha)
+                                Color.Black.copy(alpha = (if (glassButtonsEnabled) 0.22f else 0.18f + lift * 0.10f) * alpha)
                             } else {
-                                colors.shadowTint.copy(alpha = (0.065f + lift * 0.045f) * alpha)
+                                colors.shadowTint.copy(alpha = (if (glassButtonsEnabled) 0.065f else 0.05f + lift * 0.045f) * alpha)
                             },
-                            topLeft = Offset(
-                                thumbLeft,
-                                thumbTop + (1.2.dp + 0.9.dp * lift).toPx(),
-                            ),
+                            topLeft = Offset(thumbLeft, thumbTop + shadowOffsetY),
                             size = Size(thumbW, thumbH),
                             cornerRadius = CornerRadius(radius, radius),
                         )
@@ -591,22 +673,24 @@ fun LinenSegmentedPillRow(
                             size = Size(thumbW, thumbH),
                             cornerRadius = CornerRadius(radius, radius),
                         )
-                        val strokePx = 0.75.dp.toPx()
-                        val halfStroke = strokePx / 2f
-                        drawRoundRect(
-                            brush = thumbBorderBrush,
-                            alpha = alpha,
-                            topLeft = Offset(thumbLeft + halfStroke, thumbTop + halfStroke),
-                            size = Size(
-                                (thumbW - strokePx).coerceAtLeast(0f),
-                                (thumbH - strokePx).coerceAtLeast(0f),
-                            ),
-                            cornerRadius = CornerRadius(
-                                (radius - halfStroke).coerceAtLeast(0f),
-                                (radius - halfStroke).coerceAtLeast(0f),
-                            ),
-                            style = Stroke(width = strokePx),
-                        )
+                        if (glassButtonsEnabled) {
+                            val strokePx = 0.75.dp.toPx()
+                            val halfStroke = strokePx / 2f
+                            drawRoundRect(
+                                brush = thumbBorderBrush,
+                                alpha = alpha,
+                                topLeft = Offset(thumbLeft + halfStroke, thumbTop + halfStroke),
+                                size = Size(
+                                    (thumbW - strokePx).coerceAtLeast(0f),
+                                    (thumbH - strokePx).coerceAtLeast(0f),
+                                ),
+                                cornerRadius = CornerRadius(
+                                    (radius - halfStroke).coerceAtLeast(0f),
+                                    (radius - halfStroke).coerceAtLeast(0f),
+                                ),
+                                style = Stroke(width = strokePx),
+                            )
+                        }
                     }
 
                     // 文字高光与滑块实时同步：按重合度连续混色并交叉过渡字重

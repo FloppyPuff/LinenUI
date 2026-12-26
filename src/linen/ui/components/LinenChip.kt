@@ -3,6 +3,7 @@ package linen.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import linen.ui.theme.LinenCobaltRadius
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LinenMotion
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.LocalLinenStrings
 import linen.ui.theme.animateLinenColorAsState
 
 /**
@@ -56,6 +58,7 @@ fun LinenChip(
     enabled: Boolean = true,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val shape = LinenCobaltRadius.PillShape
@@ -69,9 +72,11 @@ fun LinenChip(
     }
     val targetBorder = when {
         !enabled -> Color.Transparent
-        selected -> colors.cobaltRest
-        colors.isDark -> colors.borderControl
-        else -> colors.hairline
+        !LocalGlassButtonsEnabled.current -> Color.Transparent
+        selected && colors.isDark -> colors.cobalt.copy(alpha = 0.20f)
+        selected -> colors.cobaltRest.copy(alpha = 0.60f)
+        colors.isDark -> Color.White.copy(alpha = 0.07f)
+        else -> Color.Black.copy(alpha = 0.075f)
     }
     val targetFg = when {
         !enabled -> colors.tertiary
@@ -91,21 +96,22 @@ fun LinenChip(
             .background(bg, shape)
             .then(
                 if (border != Color.Transparent) {
-                    Modifier.border(0.75.dp, border, shape)
+                    Modifier.border(if (colors.isDark) 0.5.dp else 0.55.dp, border, shape)
                 } else {
                     Modifier
                 },
             )
-            .semantics { this.selected = selected }
-            .clickable(
+            .toggleable(
+                value = selected,
                 enabled = enabled,
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Checkbox,
-            ) {
-                haptics.segmentTick()
-                onClick()
-            }
+                onValueChange = {
+                    haptics.segmentTick()
+                    onClick()
+                },
+            )
             .padding(
                 start = if (leadingIcon != null) 10.dp else 13.dp,
                 end = if (onRemove != null) 8.dp else 13.dp,
@@ -144,7 +150,7 @@ fun LinenChip(
                         haptics.tick()
                         onRemove()
                     }
-                    .semantics { contentDescription = "移除 $label" },
+                    .semantics { contentDescription = strings.formatRemoveLabel(label) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

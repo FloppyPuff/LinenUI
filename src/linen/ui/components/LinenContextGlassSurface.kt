@@ -70,7 +70,7 @@ internal fun Modifier.linenContextGlassSurface(
             val bottomAlpha = if (hasBackdrop) 0.42f else 0.98f
             Brush.verticalGradient(
                 listOf(
-                    Color(0xFFFFFFFF).copy(alpha = topAlpha),
+                    Color.White.copy(alpha = topAlpha),
                     colors.card.copy(alpha = bottomAlpha),
                 ),
             )
@@ -86,7 +86,7 @@ internal fun Modifier.linenContextGlassSurface(
     val shadowShape = shape.shadowCompatibleShape()
     val ambient = if (isDark) Color.Black.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.08f)
     val spot = if (isDark) Color.Black.copy(alpha = 0.48f) else Color.Black.copy(alpha = 0.16f)
-    val outerContour = if (isDark) null else Color(0xFF0F172A).copy(alpha = 0.07f)
+    val outerContour = if (isDark) null else colors.shadowTint.copy(alpha = 0.07f)
 
     var surface = this
         .shadow(

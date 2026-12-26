@@ -9,12 +9,13 @@
 | API | 包 | 说明 |
 | :--- | :--- | :--- |
 | `LinenCobaltTheme` | `linen.ui.theme` | 根主题容器：注入色票、字体、15 槽位 M3 排版、连续圆角、触感、速度档位、玻璃开关与无障碍降级；支持 `updateSystemBars`。 |
-| `LinenColorScheme` | `linen.ui.theme` | `SOFT_BENTO`（雾紫）/ `PURE_MONO`（黑白）/ `CHRISTMAS`（圣诞），每套明暗双票均通过 WCAG AA 对比度单测。 |
+| `LinenColorScheme` | `linen.ui.theme` | `CLASSIC`（系统级 iOS/ColorOS 无影经典 + OLED 纯黑深色）/ `CHRISTMAS`（圣诞专属），每套明暗双票均通过 WCAG AA 对比度单测。 |
+| `LinenStrings` / `LocalLinenStrings` | `linen.ui.theme` | 全局中英文文案表（`LinenStrings.Chinese` / `English`），覆盖搜索占位符、日期格式、配色与动效档位标签、无障碍描述。 |
 | `LinenCardPalette` | `linen.ui.theme` | 6 色矿物 / 圣诞低饱和卡片色盘（含旧 16 色种子映射与自定义 HEX 收敛）。 |
 | `ContinuousRoundedCornerShape` | `linen.ui.theme` | iOS G2 平滑连续圆角，线程安全有界 FIFO 缓存，防 `NaN/Infinity` 与非凸阴影异常。 |
 | `LinenMotion` | `linen.ui.theme` | 双轨物理动效中枢（`Spatial` 弹簧 + `Effects` 特效时长解耦），三档速度 `SNAPPY` / `SMOOTH` / `ELEGANT`。 |
 | `LocalLinenHaptics` | `linen.ui.haptics` | 7 级语义触感（`TICK` / `SEGMENT` / `CLICK` / `CONFIRM` / `REJECT` / `MENU_OPEN` / `HOVER_TICK`），内置 `HapticCooldownPolicy` 防连震。 |
-| `LinenLineIcons` / `LinenNavIcons` | `linen.ui.components` | 57 枚统一描边线性图标 + 底部导航微表情图标。 |
+| `LinenLineIcons` / `LinenNavIcons` | `linen.ui.components` | 57 枚统一描边线性图标 + 通用导航双态图标（`Home` / `Grid` / `Compass` / `Profile` / `Today` / `Settings`，兼容 `Schedule*` 别名）。 |
 
 ## 2. 布局、导航与实时玻璃
 
@@ -23,7 +24,7 @@
 | `LinenGlassScaffold` | 内置兄弟分层玻璃源，自动清空 `content` 内的 `LocalGlassBackdrop` 防 Vulkan 自引用；计入状态栏与导航栏初始高度。 |
 | `LinenCollapsingTopBar` | 滚动折叠大标题 + 两段式无边界渐进边缘模糊 + 回顶点击语义；副标题高度正式计入布局测量。 |
 | `LinenSecondaryTopBar` | 二级页吸顶顶栏，保留兄弟玻璃源透传返回与操作按钮，标题含 `heading()` 语义。 |
-| `LinenFloatingTabBar` + `rememberLinenTabPagerSync` | 悬浮液态玻璃底栏，动态槽位宽度、拖拽续飞、fontScale 感知文字测量；配 `rememberLinenTabPagerSync` 实现 3 行接入无竞态双向 Pager 同步。 |
+| `LinenFloatingTabBar` + `rememberLinenTabPagerSync` + `linenTabPagerTransition` | 悬浮液态玻璃底栏，完整支持 RTL 镜像、拖拽续飞、fontScale 感知文字测量；配 `rememberLinenTabPagerSync` 无竞态双向同步与 `linenTabPagerTransition` 景深切页修饰符。 |
 | `LinenFloatingReturnCapsule` | 悬浮返回胶囊（`REALTIME_GLASS` / `SPECULAR_GLASS` / `CLASSIC_PEBBLE`）。 |
 | `LinenGroupedCard` / `LinenRuledSectionHead` / `LinenListRow` / `LinenFormCaption` | 分组卡片自动注入 `LocalOnCardSurface`；列表行防 `trailingText` 挤扁主标题。 |
 
@@ -60,4 +61,4 @@
 - **`ContainerTransformHost` + `Modifier.motionAnchor` + `Modifier.motionPressScale`**：3 层 Z 轴共享容器变形引擎，支持 2D 预测性返回、多槽位并发抓拍、现代零子组合 `ModifierNodeElement` 按压 3D 压感倾斜。
 - **`jellyTouchInput` / `jellySurfaceTransform`**：Q 弹果冻按压与拖拽物理形变。
 - **`LinenPressScaleIndication`**：高密度滚动列表零空闲分配按压缩放单例。
-- **`ChristmasSnowField`** & **`ConfettiBurstOverlay`**：跨主题生命周期感知飘雪氛围层与撒花粒子反馈。
+- **`ChristmasSnowField`** & **`ConfettiBurstOverlay`**：跨主题生命周期感知飘雪氛围层（支持 `calmTabIndex` 指定高密度降噪页）与撒花粒子反馈。

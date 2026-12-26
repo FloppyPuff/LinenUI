@@ -4,21 +4,18 @@
 
 ---
 
-## 1. 三套精品明暗配色与排版体系（`theme/LinenCobaltTokens.kt`、`ContinuousRoundedCornerShape.kt`）
+## 1. 两套精品明暗配色与排版体系（`theme/LinenCobaltTokens.kt`、`ContinuousRoundedCornerShape.kt`）
 
 全站所有组件 **100% 读取 `LocalLinenColors.current`**，严禁在业务页面硬编码明暗色值。每套主题的开关、选中指示、日历顶帽、按钮等控件主色统一由色票收敛管理（一套主题一套统一控件主色）。
 
-### 1.1 三套主题 × 明暗 = 6 套色票
-- **`LinenColorScheme.SOFT_BENTO`（雾紫，默认）**
-  - 浅色：冷雾灰画布 `#F5F5F9` → 无硬框纯白浮卡 `#FFFFFF`（冷调弥散投影）→ 曜石黑核心锚点 `#141418` → 薰衣草紫 `#6B4EFF` 点缀（WCAG AA `onCobalt` ≥ 4.5:1）。
-  - 深色：冷夜幕炭灰画布 `#111118`（非纯黑）→ 无硬框暗浮卡 `#1A1A24`（`0.5dp` 顶部极淡高光）→ 防眩光珍珠白核心锚点 `#EAEAF2 → #DCDCE6` + `#121216` 深字 → 暗底柔雾紫 `#B8A4FF`。
-- **`LinenColorScheme.PURE_MONO`（黑白）**
-  - 浅色：纯白画布 `#FFFFFF` → 无阴影浅灰卡 `#F6F6F8`（`lightCardHasShadow = false`）→ 顶栏浮岛 `#F2F2F6` → 曜石黑核心锚点 `#111113` → 瑞士钴蓝 `#2563EB` 点缀。
-  - 深色：纯中性炭灰 `#161618` → 无硬框卡片 `#202024` → 防眩光珍珠白锚点 `#F0F0F3 → #E2E2E6` → `#7AAEFF` 钴蓝点缀。
-- **`LinenColorScheme.CHRISTMAS`（圣诞）**
-  - 浅色：暖羊皮纸画布 `#F7F4EE` → 温暖雪白浮卡 → 圣诞绯红 `#C03A4B` 与松绿点缀。
+### 1.1 两套主题 × 明暗 = 4 套色票
+- **`LinenColorScheme.CLASSIC`（系统级经典，默认 — iOS / ColorOS 分组无影扁平）**
+  - 浅色：系统分组灰画布 `#F2F2F7` → 纯白无影浮卡 `#FFFFFF`（`lightCardHasShadow = false`，靠明度反差与 `#E5E5EA` 细线分层）→ 纯中性曜石黑锚点 `#1C1C1E` → WCAG AA 系统蓝 `#006EE6` 点缀（开关保留纯白圆球）。
+  - 深色：**OLED 纯黑画布 `#000000`** → 系统深灰浮卡 `#1C1C1E` → 次级控件层 `#2C2C2E` → 防眩光珍珠白核心锚点 `#F2F2F7` + `#000000` 深字 → 亮系统蓝 `#409CFF` 点缀（开关深色蓝轨 `#0A6CE0` + 纯白圆球）。
+- **`LinenColorScheme.CHRISTMAS`（圣诞专属）**
+  - 浅色：暖羊皮纸画布 `#F7F4EE` → 温暖雪白浮卡（保留柔光阴影）→ 圣诞绯红 `#C03A4B` 与松绿点缀。
   - 深色：深冬冷松夜幕 `#0F1412` → 暗松浮卡 → 柔和亮莓红 `#EA7180` 点缀。
-  - 配套独立跨主题氛围层 `ChristmasSnowOverlay`（可独立开关，自动监听 `Lifecycle.State.RESUMED` 暂停与 `rememberReducedMotion()` 降级）。
+  - 配套独立跨主题氛围层 `ChristmasSnowOverlay`（可独立开关，支持 `calmTabIndex` 高密度页降噪，自动监听 `Lifecycle.State.RESUMED` 暂停与 `rememberReducedMotion()` 降级）。
 
 ### 1.2 双展示可变字体与连续圆角（Squircle）
 - **数字与标题字体**：`DisplayFontFamily` 通过 `LinenDisplayFont` 在 **`SPACE_GROTESK`（默认）** 与 **`GOOGLE_SANS_FLEX`** 间全局切换（自动配置 `FontVariation.weight(400..700)` 与 `tnum` 等宽数字）；中文正文回退 `LinenUiFont`，HEX/路径使用 `LinenMonoFont`。

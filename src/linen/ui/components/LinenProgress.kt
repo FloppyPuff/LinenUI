@@ -97,8 +97,8 @@ fun LinenLinearProgress(
             }
         }
     } else {
-        val phase = if (reducedMotion) {
-            0.5f
+        val phaseState = if (reducedMotion) {
+            null
         } else {
             val transition = rememberInfiniteTransition(label = "linearIndeterminate")
             transition.animateFloat(
@@ -109,7 +109,7 @@ fun LinenLinearProgress(
                     repeatMode = RepeatMode.Restart,
                 ),
                 label = "indeterminatePhase",
-            ).value
+            )
         }
         Canvas(
             modifier = modifier
@@ -119,6 +119,7 @@ fun LinenLinearProgress(
                     progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
                 },
         ) {
+            val phase = phaseState?.value ?: 0.5f
             val r = CornerRadius(size.height / 2f, size.height / 2f)
             drawRoundRect(color = resolvedTrack, cornerRadius = r)
             val (startF, endF) = LinenProgressMath.indeterminateSpan(phase)
@@ -152,8 +153,8 @@ fun LinenCircularIndicator(
     val resolvedColor = if (color != Color.Unspecified) color else colors.cobalt
     val resolvedTrack = if (trackColor != Color.Unspecified) trackColor else colors.sliderTrackBg
 
-    val rotationDeg = if (reducedMotion) {
-        0f
+    val rotationState = if (reducedMotion) {
+        null
     } else {
         val transition = rememberInfiniteTransition(label = "circularSpinner")
         transition.animateFloat(
@@ -164,7 +165,7 @@ fun LinenCircularIndicator(
                 repeatMode = RepeatMode.Restart,
             ),
             label = "spinnerRotation",
-        ).value
+        )
     }
 
     Canvas(
@@ -172,6 +173,7 @@ fun LinenCircularIndicator(
             .size(size)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
     ) {
+        val rotationDeg = rotationState?.value ?: 0f
         val strokePx = strokeWidth.toPx()
         val inset = strokePx / 2f
         val arcSize = Size(

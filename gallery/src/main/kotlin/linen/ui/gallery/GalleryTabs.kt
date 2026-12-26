@@ -77,7 +77,9 @@ import linen.ui.components.LinenSwitchRow
 import linen.ui.components.LinenTextField
 import linen.ui.components.LinenTopBarTonalButton
 import linen.ui.components.jellySurfaceTransform
+import linen.ui.components.LocalGlassButtonsEnabled
 import linen.ui.components.jellyTouchInput
+import linen.ui.components.linenBentoCardSurface
 import linen.ui.components.linenEdgeArrivalHaptics
 import linen.ui.components.rememberJellyTouchState
 import linen.ui.haptics.LocalLinenHaptics
@@ -96,6 +98,7 @@ import linen.ui.theme.LinenDisplayFont
 import linen.ui.theme.LinenThemeMode
 import linen.ui.theme.LocalColorScheme
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.LocalLinenStrings
 import linen.ui.theme.LocalLinenTypography
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -133,9 +136,7 @@ internal fun ShowcaseTab(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(heroShape)
-                .background(colors.card)
-                .border(0.75.dp, colors.hairline, heroShape)
+                .linenBentoCardSurface(shape = heroShape)
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -166,7 +167,7 @@ internal fun ShowcaseTab(
                         color = colors.ink,
                     )
                     Text(
-                        text = "FPS 流畅度基线 · 162 项单测全绿",
+                        text = "FPS 流畅度基线 · 183 项单测全绿",
                         style = LinenCobaltTypography.rowSub,
                         color = colors.secondary,
                     )
@@ -355,6 +356,7 @@ internal fun ComponentsTab(
     onShowToast: (String, Boolean) -> Unit,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
     var segIndex by remember { mutableIntStateOf(0) }
     var sliderValue by remember { mutableFloatStateOf(0.65f) }
@@ -484,7 +486,13 @@ internal fun ComponentsTab(
                 )
                 .clip(jellyShape)
                 .background(colors.cobaltSoft)
-                .border(0.75.dp, colors.cobalt.copy(alpha = 0.25f), jellyShape)
+                .then(
+                    if (LocalGlassButtonsEnabled.current) {
+                        Modifier.border(0.75.dp, colors.cobalt.copy(alpha = 0.25f), jellyShape)
+                    } else {
+                        Modifier
+                    },
+                )
                 .jellyTouchInput(
                     state = jellyState,
                     spec = JellyTouchSpec.WideButton,
@@ -583,7 +591,7 @@ internal fun ComponentsTab(
                 )
                 LinenBadgeDot()
                 LinenCountBadge(count = 7)
-                LinenCountBadge(count = 128, containerColor = colors.cobalt, contentColor = colors.onCobalt)
+                LinenCountBadge(count = 128, containerColor = colors.cobaltFill, contentColor = colors.onCobalt)
             }
         }
 
@@ -672,6 +680,7 @@ internal fun ThemeTab(
     onShowToast: (String, Boolean) -> Unit,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
 
     Column(
@@ -694,7 +703,7 @@ internal fun ThemeTab(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 LinenSegmentedPillRow(
-                    options = LinenColorScheme.entries.map { it.label },
+                    options = LinenColorScheme.entries.map { strings.colorSchemeLabel(it) },
                     selectedIndex = LinenColorScheme.entries.indexOf(settings.colorScheme),
                     onSelect = { idx ->
                         onSettingsChange(settings.copy(colorScheme = LinenColorScheme.entries[idx]))
@@ -736,6 +745,20 @@ internal fun ThemeTab(
         LinenRuledSectionHead(title = "材质与氛围开关")
         LinenGroupedCard {
             LinenSwitchRow(
+                icon = LinenLineIcons.LivePulse,
+                label = "液态玻璃模式（总开关）",
+                checked = settings.glassBlurEnabled || settings.glassButtonsEnabled,
+                onCheckedChange = { enabled ->
+                    onSettingsChange(
+                        settings.copy(
+                            glassBlurEnabled = enabled,
+                            glassButtonsEnabled = enabled,
+                        ),
+                    )
+                },
+            )
+            HorizontalDivider(thickness = 0.5.dp, color = colors.cardDivider, modifier = Modifier.padding(horizontal = 16.dp))
+            LinenSwitchRow(
                 icon = LinenLineIcons.Eye,
                 label = "实时玻璃背景模糊",
                 checked = settings.glassBlurEnabled,
@@ -761,6 +784,13 @@ internal fun ThemeTab(
                 label = "语义触感反馈",
                 checked = settings.hapticsEnabled,
                 onCheckedChange = { onSettingsChange(settings.copy(hapticsEnabled = it)) },
+            )
+            HorizontalDivider(thickness = 0.5.dp, color = colors.cardDivider, modifier = Modifier.padding(horizontal = 16.dp))
+            LinenSwitchRow(
+                icon = LinenLineIcons.Tune,
+                label = "英文界面文案 (LocalLinenStrings)",
+                checked = settings.useEnglish,
+                onCheckedChange = { onSettingsChange(settings.copy(useEnglish = it)) },
             )
         }
         LinenFormCaption("切换配色、字体与玻璃开关均即时生效；切换到「圣诞」主题也会自动展示氛围飘雪效果。")

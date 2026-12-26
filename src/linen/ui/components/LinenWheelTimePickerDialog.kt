@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import linen.ui.haptics.LocalLinenHaptics
+import linen.ui.theme.LocalLinenStrings
 import linen.ui.theme.DisplayFontFamily
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LocalLinenColors
@@ -64,6 +65,7 @@ fun LinenWheelTimePickerDialog(
 ) {
     val safeStep = minuteStep.coerceIn(1, 30)
     val haptics = LocalLinenHaptics.current
+    val strings = LocalLinenStrings.current
     var selectedHour by remember(visible) { mutableIntStateOf(initialHour.coerceIn(0, 23)) }
     var selectedMinute by remember(visible) {
         val clamped = initialMinute.coerceIn(0, 59)
@@ -76,7 +78,7 @@ fun LinenWheelTimePickerDialog(
         title = title,
         dismissButton = {
             LinenSecondaryButton(
-                text = "取消",
+                text = strings.cancel,
                 hapticOnClick = false,
                 onClick = {
                     haptics.click()
@@ -86,7 +88,7 @@ fun LinenWheelTimePickerDialog(
         },
         confirmButton = {
             LinenPrimaryButton(
-                text = "确定",
+                text = strings.confirm,
                 hapticOnClick = false,
                 onClick = {
                     haptics.confirm()
@@ -118,7 +120,7 @@ private fun DualWheelTimeBody(
     val colors = LocalLinenColors.current
     val dividerColor = colors.hairline.copy(alpha = if (colors.isDark) 0.72f else 0.85f)
     val wheelHeight = WHEEL_ITEM_HEIGHT * VISIBLE_ROWS
-    val minuteCount = (60 / minuteStep).coerceAtLeast(1)
+    val minuteCount = (59 / minuteStep) + 1
     val initialMinuteIndex = (initialMinute / minuteStep).coerceIn(0, minuteCount - 1)
 
     Box(
@@ -198,6 +200,12 @@ private fun CyclicNumberWheel(
 
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
     val snapFling = rememberSnapFlingBehavior(lazyListState = listState)
+
+    LaunchedEffect(startIndex) {
+        if (listState.firstVisibleItemIndex != startIndex) {
+            listState.scrollToItem(startIndex)
+        }
+    }
 
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val centeredIndex by remember(startIndex) {

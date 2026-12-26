@@ -25,29 +25,36 @@ private val DepthScrimDark = Color(0xFF000000)
  * 避免每帧重复分配 RenderEffect 对象，静止态（`blurPx < 0.5f`）立即返回 `null` 释放 GPU 资源。
  */
 private class DepthBlurCache {
-    private var lastQuarterDp: Int = 0
+    private var lastHalfDp: Int = 0
+    private var lastDensity: Float = -1f
     private var cachedEffect: RenderEffect? = null
 
     fun resolve(blurDp: Float, density: Float): RenderEffect? {
-        val quarterDp = (blurDp * 4f).toInt().coerceAtLeast(0)
-        val blurPx = (quarterDp / 4f) * density
-        if (quarterDp == 0 || blurPx < 0.5f) {
-            lastQuarterDp = 0
-            cachedEffect = null
+        if (!blurDp.isFinite() || !density.isFinite() || density <= 0f) {
+            clear()
+            return null
+        }
+        // 0.5dp 量化（较 0.25dp 减半全屏 BlurEffect 创建次数）并校验 density 防 DPI 切换复用错像素
+        val halfDp = (blurDp * 2f).toInt().coerceAtLeast(0)
+        val blurPx = (halfDp / 2f) * density
+        if (halfDp == 0 || blurPx < 0.5f) {
+            clear()
             return null
         }
         val existing = cachedEffect
-        if (existing != null && lastQuarterDp == quarterDp) {
+        if (existing != null && lastHalfDp == halfDp && lastDensity == density) {
             return existing
         }
         val created = BlurEffect(blurPx, blurPx, TileMode.Clamp)
-        lastQuarterDp = quarterDp
+        lastHalfDp = halfDp
+        lastDensity = density
         cachedEffect = created
         return created
     }
 
     fun clear() {
-        lastQuarterDp = 0
+        lastHalfDp = 0
+        lastDensity = -1f
         cachedEffect = null
     }
 }

@@ -21,36 +21,51 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.SemanticsModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.invalidateSemantics
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import linen.ui.haptics.LocalLinenHaptics
-import linen.ui.motion.rememberEffectiveMotionSpeed
+import linen.ui.motion.LocalMotionAnchorRegistry
+import linen.ui.motion.LocalMotionSpeedPreset
+import linen.ui.motion.MotionSpeedPreset
 import linen.ui.theme.LinenMotion
-import linen.ui.theme.rememberReducedMotion
+import linen.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -211,7 +226,7 @@ class JellyTouchState {
 fun rememberJellyTouchState(): JellyTouchState = remember { JellyTouchState() }
 
 /**
- * 监听按下、磁吸跟手拖拽、滚动冲突自动让位、热区外扩防误触与二阶弹簧回弹。
+ * 监听按下、磁吸跟手拖拽、滚动冲突自动让位、热区外扩防误触与二阶弹簧回弹（现代 `ModifierNodeElement`，零 `composed {}`）。
  */
 fun Modifier.jellyTouchInput(
     state: JellyTouchState,
@@ -220,68 +235,88 @@ fun Modifier.jellyTouchInput(
     hapticOnPress: Boolean = false,
     hapticOnClick: Boolean = true,
     onClick: () -> Unit,
-): Modifier = composed {
-    val haptics = LocalLinenHaptics.current
-    val effectiveSpeed = rememberEffectiveMotionSpeed()
-    val motionOff = rememberReducedMotion()
-    val pressSpring = remember(effectiveSpeed) {
-        LinenMotion.interactivePressDown(effectiveSpeed)
-    }
-    val reboundSpring = remember(effectiveSpeed) {
-        LinenMotion.jellyRebound(effectiveSpeed)
-    }
-    val offsetReboundSpring = remember(effectiveSpeed) {
-        spring<Offset>(
-            dampingRatio = LinenMotion.JELLY_REBOUND_DAMPING,
-            stiffness = LinenMotion.responseToStiffness(
-                LinenMotion.effectiveResponse(
-                    LinenMotion.JELLY_REBOUND_BASE_RESPONSE,
-                    effectiveSpeed,
-                ),
-            ),
-            visibilityThreshold = Offset(0.5f, 0.5f),
+): Modifier = this then JellyTouchInputElement(
+    state = state,
+    spec = spec,
+    enabled = enabled,
+    hapticOnPress = hapticOnPress,
+    hapticOnClick = hapticOnClick,
+    onClick = onClick,
+)
+
+private data class JellyTouchInputElement(
+    val state: JellyTouchState,
+    val spec: JellyTouchSpec,
+    val enabled: Boolean,
+    val hapticOnPress: Boolean,
+    val hapticOnClick: Boolean,
+    val onClick: () -> Unit,
+) : ModifierNodeElement<JellyTouchInputNode>() {
+    override fun create(): JellyTouchInputNode = JellyTouchInputNode(
+        state = state,
+        spec = spec,
+        enabled = enabled,
+        hapticOnPress = hapticOnPress,
+        hapticOnClick = hapticOnClick,
+        onClick = onClick,
+    )
+
+    override fun update(node: JellyTouchInputNode) {
+        node.updateParams(
+            state = state,
+            spec = spec,
+            enabled = enabled,
+            hapticOnPress = hapticOnPress,
+            hapticOnClick = hapticOnClick,
+            onClick = onClick,
         )
     }
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val currentOnClick by rememberUpdatedState(onClick)
-    val currentHapticOnPress by rememberUpdatedState(hapticOnPress)
-    val currentHapticOnClick by rememberUpdatedState(hapticOnClick)
 
-    val maxOffsetPx = with(density) { spec.maxOffset.toPx() }
-    val dampingPx = with(density) { spec.dampingFactor.toPx() }
-    val hitSlopPx = with(density) { spec.hitSlopBuffer.toPx() }
+    override fun InspectorInfo.inspectableProperties() {
+        name = "jellyTouchInput"
+        properties["spec"] = spec
+        properties["enabled"] = enabled
+        properties["hapticOnPress"] = hapticOnPress
+        properties["hapticOnClick"] = hapticOnClick
+    }
+}
 
-    this
-        .semantics(mergeDescendants = true) {
-            role = Role.Button
-            if (enabled) {
-                onClick {
-                    if (currentHapticOnClick) haptics.click()
-                    currentOnClick()
-                    true
-                }
-            } else {
-                disabled()
-            }
-        }
-        .pointerInput(
-            enabled,
-            spec,
-            motionOff,
-            pressSpring,
-            reboundSpring,
-            offsetReboundSpring,
-            maxOffsetPx,
-            dampingPx,
-            hitSlopPx,
-        ) {
-            if (!enabled) return@pointerInput
+private class JellyTouchInputNode(
+    private var state: JellyTouchState,
+    private var spec: JellyTouchSpec,
+    private var enabled: Boolean,
+    private var hapticOnPress: Boolean,
+    private var hapticOnClick: Boolean,
+    private var onClick: () -> Unit,
+) : DelegatingNode(), SemanticsModifierNode, CompositionLocalConsumerModifierNode {
+
+    private var cachedSpeed: MotionSpeedPreset? = null
+    private var cachedPressSpring: SpringSpec<Float> = LinenMotion.interactivePressDown(MotionSpeedPreset.SMOOTH)
+    private var cachedReboundSpring: SpringSpec<Float> = LinenMotion.jellyRebound(MotionSpeedPreset.SMOOTH)
+    private var cachedOffsetReboundSpring: SpringSpec<Offset> = buildOffsetReboundSpring(MotionSpeedPreset.SMOOTH)
+
+    private val pointerNode = delegate(
+        SuspendingPointerInputModifierNode {
+            if (!enabled) return@SuspendingPointerInputModifierNode
             val touchSlop = viewConfiguration.touchSlop
 
             awaitEachGesture {
+                val activeSpec = spec
+                val activeState = state
                 val down = awaitFirstDown(requireUnconsumed = false)
-                if (spec.scrollSafe && down.isConsumed) return@awaitEachGesture
+                if (activeSpec.scrollSafe && down.isConsumed) return@awaitEachGesture
+
+                val haptics = currentValueOf(LocalLinenHaptics)
+                val motionOff = currentValueOf(LocalReducedMotion)
+                val speed = currentValueOf(LocalMotionSpeedPreset)
+                val density = currentValueOf(LocalDensity)
+                ensureSprings(speed)
+                val pressSpring = cachedPressSpring
+                val reboundSpring = cachedReboundSpring
+                val offsetReboundSpring = cachedOffsetReboundSpring
+                val maxOffsetPx = with(density) { activeSpec.maxOffset.toPx() }
+                val dampingPx = with(density) { activeSpec.dampingFactor.toPx() }
+                val hitSlopPx = with(density) { activeSpec.hitSlopBuffer.toPx() }
 
                 val velocityTracker = VelocityTracker()
                 velocityTracker.addPosition(down.uptimeMillis, down.position)
@@ -290,8 +325,8 @@ fun Modifier.jellyTouchInput(
                 var lastRawDx = 0f
                 var lastRawDy = 0f
 
-                state.onPressStart(scope, motionOff, pressSpring)
-                if (currentHapticOnPress) {
+                activeState.onPressStart(coroutineScope, motionOff, pressSpring)
+                if (hapticOnPress) {
                     haptics.tick()
                 }
 
@@ -320,12 +355,12 @@ fun Modifier.jellyTouchInput(
                                 slopPx = hitSlopPx,
                             )
                             val validClick = !cancelledByGesture &&
-                                (!spec.scrollSafe || !change.isConsumed) &&
+                                (!activeSpec.scrollSafe || !change.isConsumed) &&
                                 withinHitArea
                             if (validClick) {
-                                if (!spec.scrollSafe) change.consume()
-                                if (currentHapticOnClick) haptics.click()
-                                currentOnClick()
+                                if (!activeSpec.scrollSafe) change.consume()
+                                if (hapticOnClick) haptics.click()
+                                onClick()
                             }
                             break
                         }
@@ -342,7 +377,7 @@ fun Modifier.jellyTouchInput(
                             dragMoveSamples++
                         }
 
-                        if (spec.scrollSafe) {
+                        if (activeSpec.scrollSafe) {
                             // 嵌入滚动容器时：纵向滚动或外层横向容器接管时立即让位并回弹归零
                             if (abs(rawDy) > touchSlop * 1.6f && abs(rawDy) > abs(rawDx) * 1.35f) {
                                 cancelledByGesture = true
@@ -354,14 +389,14 @@ fun Modifier.jellyTouchInput(
                             }
                             val dx = JellyPhysics.rubberBand(rawDx, maxOffsetPx, dampingPx)
                             val dy = JellyPhysics.rubberBand(rawDy, maxOffsetPx, dampingPx)
-                            state.onDragSnap(dx, dy, motionOff)
+                            activeState.onDragSnap(dx, dy, motionOff)
                         } else {
                             if (dragDist > touchSlop * 0.4) {
                                 change.consume()
                             }
                             val dx = JellyPhysics.rubberBand(rawDx, maxOffsetPx, dampingPx)
                             val dy = JellyPhysics.rubberBand(rawDy, maxOffsetPx, dampingPx)
-                            state.onDragSnap(dx, dy, motionOff)
+                            activeState.onDragSnap(dx, dy, motionOff)
                         }
                     }
                 } finally {
@@ -370,11 +405,9 @@ fun Modifier.jellyTouchInput(
                         val rawVelocity = velocityTracker.calculateVelocity()
                         val maxOffset = maxOffsetPx.coerceAtLeast(1f)
                         val maxClampedPxPerSec = maxOffset * 12f
-                        val lastRawX = lastRawDx
-                        val lastRawY = lastRawDy
                         val releaseVx = if (rawVelocity.x.isFinite()) {
                             (rawVelocity.x * JellyPhysics.rubberBandDerivative(
-                                lastRawX,
+                                lastRawDx,
                                 maxOffset,
                                 dampingPx,
                             )).coerceIn(-maxClampedPxPerSec, maxClampedPxPerSec)
@@ -383,7 +416,7 @@ fun Modifier.jellyTouchInput(
                         }
                         val releaseVy = if (rawVelocity.y.isFinite()) {
                             (rawVelocity.y * JellyPhysics.rubberBandDerivative(
-                                lastRawY,
+                                lastRawDy,
                                 maxOffset,
                                 dampingPx,
                             )).coerceIn(-maxClampedPxPerSec, maxClampedPxPerSec)
@@ -394,8 +427,8 @@ fun Modifier.jellyTouchInput(
                     } else {
                         releaseVelocity = Offset.Zero
                     }
-                    state.onRelease(
-                        scope = scope,
+                    activeState.onRelease(
+                        scope = coroutineScope,
                         motionOff = motionOff,
                         reboundSpring = reboundSpring,
                         offsetReboundSpring = offsetReboundSpring,
@@ -403,12 +436,71 @@ fun Modifier.jellyTouchInput(
                     )
                 }
             }
+        },
+    )
+
+    private fun ensureSprings(speed: MotionSpeedPreset) {
+        if (cachedSpeed == speed) return
+        cachedSpeed = speed
+        cachedPressSpring = LinenMotion.interactivePressDown(speed)
+        cachedReboundSpring = LinenMotion.jellyRebound(speed)
+        cachedOffsetReboundSpring = buildOffsetReboundSpring(speed)
+    }
+
+    fun updateParams(
+        state: JellyTouchState,
+        spec: JellyTouchSpec,
+        enabled: Boolean,
+        hapticOnPress: Boolean,
+        hapticOnClick: Boolean,
+        onClick: () -> Unit,
+    ) {
+        val enabledChanged = this.enabled != enabled
+        val specOrStateChanged = this.spec != spec || this.state !== state
+        this.state = state
+        this.spec = spec
+        this.enabled = enabled
+        this.hapticOnPress = hapticOnPress
+        this.hapticOnClick = hapticOnClick
+        this.onClick = onClick
+        if (enabledChanged) {
+            invalidateSemantics()
         }
+        if (enabledChanged || specOrStateChanged) {
+            pointerNode.resetPointerInputHandler()
+        }
+    }
+
+    override val shouldMergeDescendantSemantics: Boolean = true
+
+    override fun SemanticsPropertyReceiver.applySemantics() {
+        role = Role.Button
+        if (enabled) {
+            onClick {
+                if (hapticOnClick) currentValueOf(LocalLinenHaptics).click()
+                onClick()
+                true
+            }
+        } else {
+            disabled()
+        }
+    }
 }
 
+private fun buildOffsetReboundSpring(speed: MotionSpeedPreset): SpringSpec<Offset> = spring(
+    dampingRatio = LinenMotion.JELLY_REBOUND_DAMPING,
+    stiffness = LinenMotion.responseToStiffness(
+        LinenMotion.effectiveResponse(
+            LinenMotion.JELLY_REBOUND_BASE_RESPONSE,
+            speed,
+        ),
+    ),
+    visibilityThreshold = Offset(0.5f, 0.5f),
+)
+
 /**
- * 背景绘制层变换：承接 100% 阻尼位移、360° 面积守恒果冻形变、按压微胀与光学提亮高光。
- * 所有状态均仅在 `drawWithContent` 绘制阶段消费，零 Recomposition。
+ * 背景绘制层变换：承接 100% 阻尼位移、360° 面积守恒果冻形变、按压微胀与光学提亮高光（现代 `ModifierNodeElement`）。
+ * 所有状态均仅在绘制阶段消费，零 Recomposition、零 `composed {}` 子组合。
  */
 fun Modifier.jellySurfaceTransform(
     state: JellyTouchState,
@@ -416,20 +508,81 @@ fun Modifier.jellySurfaceTransform(
     shape: Shape,
     luminousOverlayColor: Color,
     luminousRimColor: Color = Color.Unspecified,
-): Modifier = composed {
-    val motionOff = rememberReducedMotion()
-    val motionRegistry = linen.ui.motion.LocalMotionAnchorRegistry.current
-    val density = LocalDensity.current
-    val maxOffsetPx = remember(density, spec.maxOffset) { with(density) { spec.maxOffset.toPx() } }
-    val rimStroke = remember(density) { Stroke(width = with(density) { 0.75.dp.toPx() }) }
-    val outlineCache = remember(shape) { JellyOutlineCache() }
+): Modifier = this then JellySurfaceTransformElement(
+    state = state,
+    spec = spec,
+    shape = shape,
+    luminousOverlayColor = luminousOverlayColor,
+    luminousRimColor = luminousRimColor,
+)
 
-    this.drawWithContent {
+private data class JellySurfaceTransformElement(
+    val state: JellyTouchState,
+    val spec: JellyTouchSpec,
+    val shape: Shape,
+    val luminousOverlayColor: Color,
+    val luminousRimColor: Color,
+) : ModifierNodeElement<JellySurfaceTransformNode>() {
+    override fun create(): JellySurfaceTransformNode = JellySurfaceTransformNode(
+        state = state,
+        spec = spec,
+        shape = shape,
+        luminousOverlayColor = luminousOverlayColor,
+        luminousRimColor = luminousRimColor,
+    )
+
+    override fun update(node: JellySurfaceTransformNode) {
+        node.updateParams(
+            state = state,
+            spec = spec,
+            shape = shape,
+            luminousOverlayColor = luminousOverlayColor,
+            luminousRimColor = luminousRimColor,
+        )
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "jellySurfaceTransform"
+        properties["spec"] = spec
+        properties["shape"] = shape
+    }
+}
+
+private class JellySurfaceTransformNode(
+    private var state: JellyTouchState,
+    private var spec: JellyTouchSpec,
+    private var shape: Shape,
+    private var luminousOverlayColor: Color,
+    private var luminousRimColor: Color,
+) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+
+    private val outlineCache = JellyOutlineCache()
+    private var lastDensityValue: Float = -1f
+    private var cachedRimStroke: Stroke = Stroke(width = 1f)
+
+    fun updateParams(
+        state: JellyTouchState,
+        spec: JellyTouchSpec,
+        shape: Shape,
+        luminousOverlayColor: Color,
+        luminousRimColor: Color,
+    ) {
+        this.state = state
+        this.spec = spec
+        this.shape = shape
+        this.luminousOverlayColor = luminousOverlayColor
+        this.luminousRimColor = luminousRimColor
+        invalidateDraw()
+    }
+
+    override fun ContentDrawScope.draw() {
+        val motionRegistry = currentValueOf(LocalMotionAnchorRegistry)
         // 抓拍源快照当帧输出纯净静止内容：跳过按压缩放与发光/灰层 overlay
         if (motionRegistry?.isRecordingSourceContent == true) {
-            this@drawWithContent.drawContent()
-            return@drawWithContent
+            drawContent()
+            return
         }
+        val motionOff = currentValueOf(LocalReducedMotion)
         val offset = if (motionOff) Offset.Zero else state.offset
         val dx = offset.x
         val dy = offset.y
@@ -437,10 +590,16 @@ fun Modifier.jellySurfaceTransform(
 
         // 静息态快路径：99% 空闲帧零 JellyStretchTransform 分配、零矩阵压栈
         if (dx == 0f && dy == 0f && press <= 0.004f) {
-            this@drawWithContent.drawContent()
-            return@drawWithContent
+            drawContent()
+            return
         }
 
+        val currentDensity = currentValueOf(LocalDensity)
+        if (lastDensityValue != currentDensity.density) {
+            lastDensityValue = currentDensity.density
+            cachedRimStroke = Stroke(width = with(currentDensity) { 0.75.dp.toPx() })
+        }
+        val maxOffsetPx = with(currentDensity) { spec.maxOffset.toPx() }
         val stretch = if (motionOff) {
             JellyStretchTransform(0f, 0f, 0f, 1f, 1f, 0f)
         } else {
@@ -468,7 +627,7 @@ fun Modifier.jellySurfaceTransform(
                 rotate(degrees = -stretch.angleDegrees, pivot = center)
             }
         }) {
-            this@drawWithContent.drawContent()
+            this@draw.drawContent()
 
             val highlightFactor = press.coerceIn(0f, 1f)
             if (highlightFactor > 0.004f) {
@@ -483,7 +642,7 @@ fun Modifier.jellySurfaceTransform(
                     drawOutline(
                         outline = outline,
                         color = luminousRimColor.copy(alpha = luminousRimColor.alpha * highlightFactor),
-                        style = rimStroke,
+                        style = cachedRimStroke,
                     )
                 }
             }
@@ -493,22 +652,62 @@ fun Modifier.jellySurfaceTransform(
 
 /**
  * 前景内容层变换：仅跟随位移 `(dx, dy)` 与微弱等比微胀，不承接方向性拉伸压扁，
- * 保证文字与矢量图标边缘在 360° 拖拽中始终锐利不畸变。
+ * 保证文字与矢量图标边缘在 360° 拖拽中始终锐利不畸变（现代 `ModifierNodeElement`，零 `composed {}`）。
  */
 fun Modifier.jellyContentTransform(
     state: JellyTouchState,
     spec: JellyTouchSpec,
-): Modifier = composed {
-    val motionOff = rememberReducedMotion()
-    this.graphicsLayer {
-        if (motionOff) return@graphicsLayer
-        val offset = state.offset
-        val press = state.pressProgress.value.coerceIn(0f, 1.4f)
-        val uniformScale = 1f + (spec.pressSwellScale - 1f) * 0.85f * press
-        translationX = offset.x
-        translationY = offset.y
-        scaleX = uniformScale
-        scaleY = uniformScale
+): Modifier = this then JellyContentTransformElement(
+    state = state,
+    spec = spec,
+)
+
+private data class JellyContentTransformElement(
+    val state: JellyTouchState,
+    val spec: JellyTouchSpec,
+) : ModifierNodeElement<JellyContentTransformNode>() {
+    override fun create(): JellyContentTransformNode = JellyContentTransformNode(state, spec)
+
+    override fun update(node: JellyContentTransformNode) {
+        node.updateParams(state, spec)
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "jellyContentTransform"
+        properties["spec"] = spec
+    }
+}
+
+private class JellyContentTransformNode(
+    private var state: JellyTouchState,
+    private var spec: JellyTouchSpec,
+) : Modifier.Node(), LayoutModifierNode, CompositionLocalConsumerModifierNode {
+
+    private val layerBlock: GraphicsLayerScope.() -> Unit = {
+        if (!currentValueOf(LocalReducedMotion)) {
+            val offset = state.offset
+            val press = state.pressProgress.value.coerceIn(0f, 1.4f)
+            val uniformScale = 1f + (spec.pressSwellScale - 1f) * 0.85f * press
+            translationX = offset.x
+            translationY = offset.y
+            scaleX = uniformScale
+            scaleY = uniformScale
+        }
+    }
+
+    fun updateParams(state: JellyTouchState, spec: JellyTouchSpec) {
+        this.state = state
+        this.spec = spec
+    }
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0, layerBlock = layerBlock)
+        }
     }
 }
 

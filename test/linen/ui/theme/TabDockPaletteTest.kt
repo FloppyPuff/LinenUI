@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * 路线 B 极简深墨 Tab Dock Token 验收：
- * - 6 套色票（3 主题 × 浅/深）选中胶囊图文对比度 >= 7:1；
+ * - 4 套色票（2 主题 × 浅/深）选中胶囊图文对比度 >= 7:1；
  * - 未选中图标合成到外层容器后对比度 >= 3:1（非文字图标可读性）；
  * - 深色主题共享的 `anchorGrad*`（CTA / Hero 珍珠白锚点）保持高亮不被 Tab 栏配色误伤。
  */
@@ -84,9 +84,9 @@ class TabDockPaletteTest {
                     )
                     assertEquals("$label dark rim top alpha", 0.15f, colors.tabDockSelectedRim.alpha, 0.001f)
                 }
-                if (scheme == LinenColorScheme.PURE_MONO && !isDark) {
+                if (scheme == LinenColorScheme.CLASSIC && !isDark) {
                     assertEquals(Color(0xFFFFFFFF), colors.tabBarSurfaceTop)
-                    assertEquals(Color(0xFFE2E8F0), colors.tabDockBorder)
+                    assertEquals(Color(0xFFE5E5EA), colors.tabDockBorder)
                 }
             }
         }

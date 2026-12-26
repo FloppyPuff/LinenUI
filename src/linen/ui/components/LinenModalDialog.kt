@@ -4,11 +4,18 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +62,7 @@ import linen.ui.theme.LinenMotion
 import linen.ui.theme.LinenCobaltRadius
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.LocalLinenStrings
 import linen.ui.theme.rememberReducedMotion
 
 /**
@@ -84,9 +92,13 @@ fun LinenModalDialog(
     if (!hasEverOpened) return
 
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val effectiveSpeed = rememberEffectiveMotionSpeed()
     val motionOff = rememberReducedMotion()
-    val transition = updateTransition(targetState = visible, label = "linenModalDialog")
+    // 始终从 false 起步：首次打开也能完整播放进场动画（updateTransition 首次组合会直接落在终点）
+    val transitionState = remember { MutableTransitionState(false) }
+    transitionState.targetState = visible
+    val transition = rememberTransition(transitionState, label = "linenModalDialog")
 
     val scrimAlphaState = transition.animateFloat(
         transitionSpec = {
@@ -120,7 +132,7 @@ fun LinenModalDialog(
             }
         },
         label = "dialogCardScale",
-    ) { shown -> if (shown || motionOff) 1f else 0.93f }
+    ) { shown -> if (shown || motionOff) 1f else 0.88f }
 
     val cardOffsetDpState = transition.animateFloat(
         transitionSpec = {
@@ -141,7 +153,7 @@ fun LinenModalDialog(
             }
         },
         label = "dialogCardOffsetY",
-    ) { shown -> if (shown || motionOff) 0f else 10f }
+    ) { shown -> if (shown || motionOff) 0f else 16f }
 
     val cardAlphaState = transition.animateFloat(
         transitionSpec = {
@@ -173,7 +185,7 @@ fun LinenModalDialog(
                     preset = effectiveSpeed,
                     spatial = LinenMotion.Spatial.Micro,
                     ratio = 0.45f,
-                    delayMillis = 45,
+
                 )
             } else {
                 LinenMotion.Effects.exitSpec(
@@ -187,7 +199,10 @@ fun LinenModalDialog(
     ) { shown -> if (shown) 1f else 0f }
 
     val shouldMount by remember(visible) {
-        derivedStateOf { visible || scrimAlphaState.value > 0.005f }
+        derivedStateOf {
+            visible || !transitionState.isIdle || transitionState.currentState ||
+                scrimAlphaState.value > 0.005f || cardAlphaState.value > 0.005f
+        }
     }
     if (!shouldMount) return
 
@@ -238,7 +253,7 @@ fun LinenModalDialog(
                         Modifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClickLabel = "关闭弹窗",
+                            onClickLabel = strings.closeDialog,
                             onClick = { if (dismissOnBackAndOutside) onDismissRequest() },
                         )
                     } else {
@@ -253,7 +268,7 @@ fun LinenModalDialog(
             if (visible) {
                 Column(
                     modifier = Modifier
-                        .widthIn(min = 280.dp, max = 340.dp)
+                        .widthIn(max = 340.dp)
                         .fillMaxWidth()
                         .graphicsLayer {
                             val s = cardScaleState.value
@@ -284,11 +299,12 @@ fun LinenModalDialog(
                             }
                             drawLayer(cardSnapshotLayer)
                         }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        )
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+                                down.consume()
+                            }
+                        }
                         .semantics { paneTitle = title }
                         .padding(24.dp),
                 ) {
@@ -304,6 +320,8 @@ fun LinenModalDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
                             .graphicsLayer { alpha = bodyAlphaState.value },
                     ) {
                         CompositionLocalProvider(
@@ -321,7 +339,10 @@ fun LinenModalDialog(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CompositionLocalProvider(LocalOnCardSurface provides true) {
+                        CompositionLocalProvider(
+                            LocalOnCardSurface provides true,
+                            LocalGlassBackdrop provides null,
+                        ) {
                             if (dismissButton != null) {
                                 dismissButton()
                                 Spacer(Modifier.width(8.dp))
@@ -343,6 +364,9 @@ fun LinenModalDialog(
                             translationY = cardOffsetDpState.value.dp.toPx()
                             alpha = cardAlphaState.value
                         }
+                        // 快照只含前景内容，退场时必须补回卡片底色，整体一起淡出，避免文字/数字悬空残影
+                        .clip(LinenCobaltRadius.DialogShape)
+                        .background(dialogContainerColor)
                         .drawBehind { drawLayer(cardSnapshotLayer) },
                 )
             }

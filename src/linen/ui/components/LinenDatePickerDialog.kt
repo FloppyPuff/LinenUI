@@ -54,6 +54,7 @@ import linen.ui.theme.DisplayFontFamily
 import linen.ui.theme.LinenCobaltRadius
 import linen.ui.theme.LinenCobaltTypography
 import linen.ui.theme.LocalLinenColors
+import linen.ui.theme.LocalLinenStrings
 import linen.ui.theme.animateLinenColorAsState
 import linen.ui.theme.rememberReducedMotion
 import java.time.LocalDate
@@ -61,11 +62,7 @@ import java.time.YearMonth
 import kotlin.math.roundToInt
 
 private const val CALENDAR_GRID_CELL_COUNT = 42
-private val CalendarWeekdayLabels = listOf("一", "二", "三", "四", "五", "六", "日")
 private val CalendarDayCellShape = ContinuousRoundedCornerShape(11.dp)
-
-private fun dayOfWeekFullLabel(dayOfWeek: Int): String =
-    "周${CalendarWeekdayLabels[(dayOfWeek - 1).coerceIn(0, CalendarWeekdayLabels.lastIndex)]}"
 
 /**
  * 生成以周一为首列的 6 行月历日期（固定 42 格，含前后月补位日期）。
@@ -109,16 +106,26 @@ fun LinenDatePickerDialog(
     maxDate: LocalDate? = null,
 ) {
     val haptics = LocalLinenHaptics.current
+    val strings = LocalLinenStrings.current
     var selectedDate by remember { mutableStateOf(initialDate) }
     var displayedMonth by remember { mutableStateOf(YearMonth.from(initialDate)) }
     var showMonthYearPicker by remember { mutableStateOf(false) }
     var today by remember { mutableStateOf(LocalDate.now()) }
 
+    val hasValidRange = minDate == null || maxDate == null || !minDate.isAfter(maxDate)
+    val canConfirm = hasValidRange && isDateInSelectableRange(selectedDate, minDate, maxDate)
+
     LaunchedEffect(visible) {
         if (visible) {
             today = LocalDate.now()
-            selectedDate = initialDate
-            displayedMonth = YearMonth.from(initialDate)
+            val clamped = when {
+                !hasValidRange -> initialDate
+                minDate != null && initialDate.isBefore(minDate) -> minDate
+                maxDate != null && initialDate.isAfter(maxDate) -> maxDate
+                else -> initialDate
+            }
+            selectedDate = clamped
+            displayedMonth = YearMonth.from(clamped)
             showMonthYearPicker = false
         }
     }
@@ -129,7 +136,7 @@ fun LinenDatePickerDialog(
         title = title,
         dismissButton = {
             LinenSecondaryButton(
-                text = "取消",
+                text = strings.cancel,
                 hapticOnClick = false,
                 onClick = {
                     haptics.click()
@@ -139,7 +146,8 @@ fun LinenDatePickerDialog(
         },
         confirmButton = {
             LinenPrimaryButton(
-                text = "确定",
+                text = strings.confirm,
+                enabled = canConfirm,
                 hapticOnClick = false,
                 onClick = {
                     haptics.confirm()
@@ -204,6 +212,7 @@ private fun LinenDatePickerBody(
     onJumpToday: () -> Unit,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
     val effectiveSpeed = rememberEffectiveMotionSpeed()
     val reducedMotion = rememberReducedMotion()
@@ -240,7 +249,7 @@ private fun LinenDatePickerBody(
             ) {
                 CalendarNavButton(
                     icon = LinenLineIcons.ChevronLeft,
-                    contentDescription = "上一年",
+                    contentDescription = strings.previousYear,
                     onClick = { onShiftYear(-1L) },
                 )
                 Spacer(Modifier.width(8.dp))
@@ -266,7 +275,7 @@ private fun LinenDatePickerBody(
                     label = "datePickerYearHeader",
                 ) { year ->
                     Text(
-                        text = "${year}年",
+                        text = strings.formatYear(year),
                         color = colors.ink,
                         style = LinenCobaltTypography.optionTitle,
                         textAlign = TextAlign.Center,
@@ -276,7 +285,7 @@ private fun LinenDatePickerBody(
                 Spacer(Modifier.width(8.dp))
                 CalendarNavButton(
                     icon = LinenLineIcons.ChevronRight,
-                    contentDescription = "下一年",
+                    contentDescription = strings.nextYear,
                     onClick = { onShiftYear(1L) },
                 )
             }
@@ -337,7 +346,7 @@ private fun LinenDatePickerBody(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "${month}月",
+                                    text = strings.formatMonth(month),
                                     color = fg,
                                     style = LinenCobaltTypography.optionTitle.copy(
                                         fontSize = 14.sp,
@@ -360,10 +369,10 @@ private fun LinenDatePickerBody(
             ) {
                 CalendarNavButton(
                     icon = LinenLineIcons.ChevronLeft,
-                    contentDescription = "上个月",
+                    contentDescription = strings.previousMonth,
                     onClick = { onShiftMonth(-1L) },
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(1.dp))
                 val headerInteraction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
@@ -404,7 +413,7 @@ private fun LinenDatePickerBody(
                         label = "datePickerMonthTitle",
                     ) { monthState ->
                         Text(
-                            text = "${monthState.year}年${monthState.monthValue}月",
+                            text = strings.formatYearMonth(monthState.year, monthState.monthValue),
                             color = colors.ink,
                             style = LinenCobaltTypography.optionTitle,
                             maxLines = 1,
@@ -418,10 +427,10 @@ private fun LinenDatePickerBody(
                         modifier = Modifier.size(14.dp),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(1.dp))
                 CalendarNavButton(
                     icon = LinenLineIcons.ChevronRight,
-                    contentDescription = "下个月",
+                    contentDescription = strings.nextMonth,
                     onClick = { onShiftMonth(1L) },
                 )
             }
@@ -432,7 +441,7 @@ private fun LinenDatePickerBody(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CalendarWeekdayLabels.forEach { label ->
+                strings.weekdayShortLabels.forEach { label ->
                     Text(
                         text = label,
                         color = colors.tertiary,
@@ -499,8 +508,8 @@ private fun LinenDatePickerBody(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${selectedDate.year}年${selectedDate.monthValue}月${selectedDate.dayOfMonth}日 · " +
-                        dayOfWeekFullLabel(selectedDate.dayOfWeek.value),
+                    text = "${strings.formatFullDate(selectedDate.year, selectedDate.monthValue, selectedDate.dayOfMonth)} · " +
+                        strings.weekdayFullLabel(selectedDate.dayOfWeek.value),
                     color = colors.ink,
                     style = LinenCobaltTypography.rowSub.copy(fontWeight = FontWeight.Medium),
                     maxLines = 1,
@@ -509,7 +518,7 @@ private fun LinenDatePickerBody(
                 )
                 Spacer(Modifier.width(8.dp))
                 LinenPill(
-                    text = "今天",
+                    text = strings.today,
                     tone = LinenPillTone.COBALT,
                     onClick = {
                         haptics.tick()
@@ -534,6 +543,7 @@ private fun CalendarDayCell(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val todayInMonth = today && inDisplayedMonth
@@ -564,7 +574,27 @@ private fun CalendarDayCell(
     val fontWeight = if (selected || todayInMonth) FontWeight.SemiBold else FontWeight.Medium
 
     Box(
-        modifier = modifier.height(38.dp),
+        modifier = modifier
+            .height(48.dp)
+            .semantics {
+                this.selected = selected
+                this.contentDescription = strings.formatDateDescription(
+                    date.year,
+                    date.monthValue,
+                    date.dayOfMonth,
+                    strings.weekdayFullLabel(date.dayOfWeek.value),
+                    todayInMonth,
+                )
+            }
+            .clickable(
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+            ) {
+                haptics.tick()
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -578,24 +608,7 @@ private fun CalendarDayCell(
                     } else {
                         Modifier
                     },
-                )
-                .semantics {
-                    this.selected = selected
-                    this.contentDescription = buildString {
-                        append("${date.year}年${date.monthValue}月${date.dayOfMonth}日 ")
-                        append(dayOfWeekFullLabel(date.dayOfWeek.value))
-                        if (todayInMonth) append(" 今天")
-                    }
-                }
-                .clickable(
-                    enabled = enabled,
-                    interactionSource = interaction,
-                    indication = null,
-                    role = Role.Button,
-                ) {
-                    haptics.tick()
-                    onClick()
-                },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -624,15 +637,12 @@ private fun CalendarNavButton(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLinenColors.current
+    val strings = LocalLinenStrings.current
     val haptics = LocalLinenHaptics.current
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .size(34.dp)
-            .linenPressScale(interaction, pressedScale = 0.90f)
-            .clip(CircleShape)
-            .background(colors.fieldFill)
-            .border(0.75.dp, colors.hairline, CircleShape)
+            .size(48.dp)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -643,11 +653,21 @@ private fun CalendarNavButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = colors.ink,
-            modifier = Modifier.size(16.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .linenPressScale(interaction, pressedScale = 0.90f)
+                .clip(CircleShape)
+                .background(colors.fieldFill)
+                .border(0.75.dp, colors.hairline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = colors.ink,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
